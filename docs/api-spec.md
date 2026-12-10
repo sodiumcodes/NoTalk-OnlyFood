@@ -17,7 +17,7 @@ Response `201`: `{ "session_id": "uuid", "cafe_id": "CAFE002" }`. Unknown cafe: 
 
 ### `GET /api/v1/sessions/{session_id}`
 Session status. Does not extend the session's idle timer.
-Response `200`: `{ "session_id": "uuid", "cafe_id": "CAFE002", "status": "active" }`. `status` is `active`, `completed` (an order was placed), `closed` or `expired` (idle longer than `SESSION_IDLE_TTL_MINUTES`); `cafe_id` is only returned for an active session.
+Response `200`: `{ "session_id": "uuid", "cafe_id": "CAFE002", "status": "active" }`. `status` is `active`, `completed` (an order was placed), `closed` or `expired` (idle longer than `SESSION_IDLE_TTL_MINUTES`); `cafe_id` and `preferences` (same shape as in `/chat`) are only returned for an active session.
 
 ### `POST /api/v1/sessions/{session_id}/close`
 Close the session (idempotent; a completed session stays completed).
@@ -62,10 +62,11 @@ Response `200`:
     "type": "multi_select",
     "options": [ { "label": "Peanuts", "value": "peanuts" }, { "label": "None", "value": "none" } ]
   },
-  "cart": { "session_id": "uuid", "version": 1, "lines": [], "total": 0.00, "unavailable_lines": [] }
+  "cart": { "session_id": "uuid", "version": 1, "lines": [], "total": 0.00, "unavailable_lines": [] },
+  "preferences": { "dietary_preference": "veg", "allergens": ["peanuts"], "allergens_asked": true }
 }
 ```
-`suggestions` is empty unless dishes were retrieved this turn. `options` is `null` unless the bot is asking the diet question (`key: "dietary"`, `single_select`) or the allergy question (`key: "allergens"`, `multi_select`). `cart` is the current cart after any change made by chat.
+`suggestions` holds the retrieved dishes for a recommendation or "something cheaper"; for other answers only the dishes the reply names. `preferences` is what the backend saved, including answers typed in chat; the UI shows it as the active filters. `options` is `null` unless the bot is asking the diet question (`key: "dietary"`, `single_select`) or the allergy question (`key: "allergens"`, `multi_select`). `cart` is the current cart after any change made by chat.
 
 A blocked message is answered, not rejected: injection attempts, profanity and off-topic questions return `200` with a fixed polite reply and nothing is stored. Errors: `422` empty or over-long message (or an unknown `dietary` value), `404` unknown session, `409` session completed or closed, `410` session expired, `429` rate limited, `503` all models unavailable or the turn failed.
 

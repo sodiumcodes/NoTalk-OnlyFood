@@ -45,25 +45,23 @@ flowchart TD
     U -->|named dish or cafe question| D[dish_info]
     U -->|allergies not named| A[ask_allergens]
     U -->|recommendation / menu_question / cheaper| R[retrieval]
-    U -->|greeting / general_question / preference_only| P[response]
-    U -->|unclear| Q[clarification]
+    U -->|greeting / general_question / preference_only / unclear| P[response]
     R --> P
     C --> F[follow_up]
     D --> F
     A --> F
-    Q --> F
     P --> F
     F --> E((end))
 ```
 
-- `user_input` applies tapped option chips first, then asks the model (structured output) for the intent, diet, allergens, dish and cafe questions, cart actions and a search query, using the last `CHAT_HISTORY_LIMIT` messages. Diet and allergies are re-read from the latest message alone, so history cannot bring back an old preference.
+- `user_input` applies tapped option chips first, gives the model the dishes last shown and the cart (so "it" can mean the dish just added from a card), then asks the model (structured output) for the intent, diet, allergens, dish and cafe questions, cart actions and a search query, using the last `CHAT_HISTORY_LIMIT` messages. Diet and allergies are re-read from the latest message alone, so history cannot bring back an old preference.
 - `cart` runs the model-named cart actions through `cart_service` (dish resolved within the session's cafe, one retry on a stale version) and reports the updated cart lines.
 - `dish_info` answers price, allergen, detail and cafe-info questions from stored data without the reply model.
 - `retrieval` runs the filtered vector search (with a price ceiling for "something cheaper").
-- `response` writes the reply with structured output (`ChatReply`: text plus the dishes it names). A reply that names an unretrieved dish, states a price or makes a safety claim is regenerated once and then replaced by a reply built from data. It also offers the diet question the first time it is relevant.
+- `response` writes the reply with structured output (for an unclear message, one short question that fits the conversation) (`ChatReply`: text plus the dishes it names). A reply that names an unretrieved dish, states a price or makes a safety claim is regenerated once and then replaced by a reply built from data. It also offers the diet question the first time it is relevant, and decides which dish cards are shown: all retrieved dishes for a recommendation or "something cheaper", otherwise only the dishes the reply names.
 - `follow_up` runs last on every path: it asks the allergy question once when the cart has items, warns about cart items that contain a declared allergen, notes cart items whose allergens are not specified, and records the final reply in the conversation history.
 
-3. **Endpoint, after the graph:** preferences are saved (also when the graph fails), the reply passes the output guardrail for unavailable dishes, the assistant message is saved, and the response carries the reply, suggestion cards, option chips and the current cart.
+3. **Endpoint, after the graph:** preferences are saved (also when the graph fails), the reply passes the output guardrail for unavailable dishes, the assistant message is saved, and the response carries the reply, suggestion cards, option chips, the current cart and the saved preferences (which the UI shows as its active filters).
 
 **Graph state** (`app/llm/state.py`): messages; cafe context, cafe info and menu summary; the query, tapped options, cart lines and intent; the saved preferences `dietary_preference`, `allergens`, `dietary_asked`, `allergens_asked`; per-turn analysis fields; retrieved items, `last_suggested`, response and options. Order type, table number and contact are not part of the graph: they are sent with the order request.
 

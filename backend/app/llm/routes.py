@@ -23,12 +23,12 @@ def route_after_user_input(state: AgentState) -> str:
     intent = state.get("intent", "unclear")
 
     # Greetings, general questions and preference updates need no menu retrieval.
-    if intent in ("greeting", "general_question", "preference_only"):
+    if intent in ("greeting", "general_question", "preference_only", "unclear"):
         return "respond"
 
     # Menu-related requests route directly to retrieval (never block recommendations).
     if intent in ("recommendation", "menu_question"):
         return "retrieve"
 
-    # Only truly unclear input needs clarification.
-    return "clarify"
+    # Unclear input gets one short question from the reply model, which knows the conversation.
+    return "respond"

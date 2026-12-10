@@ -3,7 +3,7 @@ import re
 from decimal import Decimal
 from typing import Any
 
-from app.core.dietary import has_allergen_conflict
+from app.core.dietary import canonical_allergens, has_allergen_conflict
 from app.llm.nodes.cafe_info import cafe_answers
 from app.llm.state import AgentState
 
@@ -51,7 +51,12 @@ def _allergen_answer(item: dict, concerns: list[str]) -> str:
     matched = [c for c in concerns if has_allergen_conflict(listed, "", [c])]
     others = [c for c in concerns if c not in matched]
     if matched:
-        answer += f" That includes {', '.join(matched)}, which you asked about or mentioned."
+        # "Cheese" is reported as milk, so name the listed allergen and what the customer said.
+        named = []
+        for concern in matched:
+            canonical = ", ".join(sorted(canonical_allergens([concern])))
+            named.append(canonical if canonical == concern.casefold() else f"{canonical} ({concern})")
+        answer += f" That includes {', '.join(named)}, which you asked about or mentioned."
     # Absence from the list proves nothing, so only staff can answer for these.
     if others:
         answer += f" For {', '.join(others)}, please confirm with our staff."

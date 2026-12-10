@@ -25,11 +25,24 @@ const CANCELLED_NOTICE = "Your order has been cancelled. You're welcome to start
 
 const QUICK_PROMPTS = ["Show vegetarian dishes", "Something spicy", "Recommend a drink", "What's popular?"];
 
+// Same names the backend uses: "dairy" is milk, "nuts" are tree nuts, plurals match singulars
+const ALLERGEN_ALIASES = { dairy: "milk", lactose: "milk", nut: "tree nuts", nuts: "tree nuts", peanut: "peanuts", eggs: "egg", soya: "soy", soybean: "soy" };
+const allergenKey = (a) => {
+  const key = String(a).trim().toLowerCase();
+  return ALLERGEN_ALIASES[key] || key;
+};
+
+const toAppliedPreferences = (prefs) => ({
+  dietary: !prefs?.dietary_preference || prefs.dietary_preference === "no_preference" ? null : prefs.dietary_preference,
+  allergens: prefs?.allergens || [],
+});
+
 const DIET_LABELS = {
   veg: "Vegetarian",
   vegetarian: "Vegetarian",
   vegan: "Vegan",
   "non-veg": "Non-Vegetarian",
+  non_veg: "Non-Vegetarian",
   egg: "Eggetarian",
 };
 
@@ -94,7 +107,7 @@ export default function OrderingPage({ initialSlug = null }) {
     loadCafes();
   }, [loadCafes]);
 
-  const { sessionId, isClosed, setIsClosed, loading: sessionLoading, error: sessionError, refreshSession } = useSession(
+  const { sessionId, isClosed, setIsClosed, loading: sessionLoading, error: sessionError, savedPreferences, refreshSession } = useSession(
     activeCafe?.id
   );
   const { cart, staleNotice, cartError, refreshCart, syncCart, addItem, updateItem, removeItem, resetCart } =
@@ -109,6 +122,10 @@ export default function OrderingPage({ initialSlug = null }) {
   const [orderNotice, setOrderNotice] = useState(null);
   const [isCancelling, setIsCancelling] = useState(false);
   const [appliedPreferences, setAppliedPreferences] = useState({ dietary: null, allergens: [] });
+  // A restored session shows the filters the backend saved for it
+  useEffect(() => {
+    if (savedPreferences) setAppliedPreferences(toAppliedPreferences(savedPreferences));
+  }, [savedPreferences]);
   const [recentOrders, setRecentOrders] = useState([]);
   const [historyOpen, setHistoryOpen] = useState(false);
 
@@ -204,7 +221,7 @@ export default function OrderingPage({ initialSlug = null }) {
     if (selectedOptions?.dietary) {
       setAppliedPreferences((prev) => ({
         ...prev,
-        dietary: selectedOptions.dietary === "no-preference" ? null : selectedOptions.dietary,
+        dietary: ["no_preference", "no-preference"].includes(selectedOptions.dietary) ? null : selectedOptions.dietary,
       }));
     }
     if (selectedOptions?.allergens) {
@@ -228,6 +245,8 @@ export default function OrderingPage({ initialSlug = null }) {
         },
       ]);
       if (res.cart) syncCart(res.cart);
+      // The backend's saved answers are the source of truth, including ones typed in chat
+      if (res.preferences) setAppliedPreferences(toAppliedPreferences(res.preferences));
     } catch (err) {
       if (err.status === 409 || err.status === 410) {
         setIsClosed(true);
@@ -299,7 +318,7 @@ export default function OrderingPage({ initialSlug = null }) {
   };
 
   const handleClearDietary = () => {
-    handleSendMessage("I have no dietary preference", { dietary: "no-preference" });
+    handleSendMessage("I have no dietary preference", { dietary: "no_preference" });
     setAppliedPreferences((p) => ({ ...p, dietary: null }));
   };
 
@@ -330,33 +349,20 @@ export default function OrderingPage({ initialSlug = null }) {
       throw new Error(result?.reason || `Could not add ${name} to your cart.`);
     }
 
+    // Facts only. The allergy question itself comes from the bot, once, with the full list of allergens.
     const notes = [];
-    let options = null;
-
-    const conflicts = appliedPreferences.allergens.filter((a) =>
-      itemAllergens.map((x) => x.toLowerCase()).includes(a.toLowerCase())
-    );
+    const declared = appliedPreferences.allergens.map(allergenKey);
+    const conflicts = itemAllergens.filter((a) => declared.includes(allergenKey(a)));
     if (conflicts.length > 0) {
-      notes.push({ tone: "danger", text: `Heads up: ${name} contains ${conflicts.join(", ")}, which matches your reported allergy.` });
+      notes.push({ tone: "danger", text: `Heads up: ${name} lists ${conflicts.join(", ")}, which you said you avoid. Please check with our staff.` });
     }
+    notes.push(
+      itemAllergens.length > 0
+        ? { tone: "amber", text: `Allergens listed in the menu: ${itemAllergens.join(", ")}.` }
+        : { tone: "amber", text: "No allergens are listed in the menu for this dish. Please check with our staff." }
+    );
 
-    if (itemAllergens.length > 0) {
-      notes.push({ tone: "amber", text: `Allergen note: contains ${itemAllergens.join(", ")}.` });
-      options = {
-        key: "allergens",
-        type: "multi_select",
-        options: itemAllergens
-          .map((a) => ({ label: a, value: a.toLowerCase() }))
-          .concat([{ label: "None", value: "none" }]),
-      };
-    } else {
-      notes.push({ tone: "amber", text: "No allergens listed in the menu data." });
-    }
-
-    setMessages((prev) => [
-      ...prev,
-      { role: "assistant", content: `Added ${name} to your cart.`, notes, options, created_at: nowIso() },
-    ]);
+    setMessages((prev) => [...prev, { role: "assistant", content: `Added ${name} to your cart.`, notes, created_at: nowIso() }]);
   };
 
   const closeCart = useCallback(() => setCartOpen(false), []);

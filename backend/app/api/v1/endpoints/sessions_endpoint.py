@@ -13,11 +13,12 @@ from app.api.v1.router import session_router as router
 from app.core.rate_limit import session_limiter
 from app.database.connection import get_db
 from app.errors.session_error import SessionClosedError, SessionCompletedError, SessionExpiredError
-from app.schemas.chat_schema import ChatHistoryResponse, ChatMessageResponse
+from app.schemas.chat_schema import ChatHistoryResponse, ChatMessageResponse, SavedPreferences
 from app.schemas.session_schema import SessionCreateRequest, SessionCreateResponse, SessionStatusResponse
 from app.services.chat_service import get_chat_history
 from app.services.session_service import (
     close_chat_session,
+    load_preferences,
     create_chat_session,
     get_chat_session,
     validate_session_active,
@@ -60,6 +61,7 @@ def get_session(
             session_id=chat_session.id,
             cafe_id=chat_session.cafe_id,
             status=chat_session.status,
+            preferences=SavedPreferences.from_state(load_preferences(chat_session)),
         )
     except SessionExpiredError:
         return SessionStatusResponse(

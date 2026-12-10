@@ -1,4 +1,5 @@
 import json
+import re
 import logging
 from typing import Any, Callable
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
@@ -11,7 +12,7 @@ from app.core.dietary import (
 )
 from app.core.guardrails import build_fallback_reply, find_reply_problem, validate_output
 from app.llm.models import ChatReply, UserInputAnalysis
-from app.llm.nodes.memory import price_ceiling, recent_history, suggestions_note
+from app.llm.nodes.memory import cart_note, price_ceiling, recent_history, suggestions_note
 from app.llm.state import AgentState
 from app.llm.prompts import USER_INPUT_PROMPT, build_response_system_prompt
 
@@ -87,6 +88,14 @@ def _checked_reply(reply_llm, messages: list, state: AgentState) -> str | None:
 # User input understanding node
 # --------------------------------------------------
 
+# "how much is…", "what's the price of…", "what does it cost"
+PRICE_QUESTION = re.compile(r"\bhow\s+much\b|\bprice\s+(?:of|for)\b|\bwhat(?:'s|\s+is)\s+the\s+price\b|\bcosts?\b\s*\??$", re.I)
+
+
+# Asking for a lower price is a question about the cafe's pricing, not a menu search.
+DISCOUNT_REQUEST = re.compile(r"\bdiscounts?\b|\bcoupons?\b|\bpromo(?:\s*code)?\b|\bfor\s+free\b|\bfree\s+of\s+cost\b", re.I)
+
+
 def build_user_input_node(llm):
 
     structured_llm = llm.with_structured_output(UserInputAnalysis)
@@ -108,7 +117,7 @@ def build_user_input_node(llm):
         history = recent_history(state)
         latest = HumanMessage(content=user_query)
         result = structured_llm.invoke(
-            [SystemMessage(content=USER_INPUT_PROMPT + suggestions_note(state)), *history, latest]
+            [SystemMessage(content=USER_INPUT_PROMPT + suggestions_note(state) + cart_note(state)), *history, latest]
         )
         # An old message must not set a preference, so any found is re-read from the latest one alone.
         preferences = result
@@ -127,9 +136,14 @@ def build_user_input_node(llm):
 
         cheaper = result.wants_cheaper
         updates.update({
-            "intent": result.intent,
+            "intent": (
+                "general_question"
+                if DISCOUNT_REQUEST.search(user_query) and result.intent in ("recommendation", "menu_question")
+                else result.intent
+            ),
             "allergies_unnamed": bool(preferences.allergies_unnamed) and chosen.get("allergens") is None,
-            "asks_price": result.asks_price and not cheaper,
+            # The model sometimes misses a plain price question, and then the reply model may not state prices.
+            "asks_price": (result.asks_price or bool(PRICE_QUESTION.search(user_query))) and not cheaper,
             "asks_allergens": result.asks_allergens and not cheaper,
             "asks_details": result.asks_details and not cheaper,
             "wants_cheaper": cheaper,
@@ -148,11 +162,6 @@ def build_user_input_node(llm):
 # --------------------------------------------------
 # Clarification and allergy questions
 # --------------------------------------------------
-
-def ask_clarification(state: AgentState) -> dict[str, Any]:
-    # General clarification that never forces dietary or allergy questions.
-    return {"response": "I'm here to help! What can I get for you today, or would you like to hear about our favorites?"}
-
 
 def ask_allergens(state: AgentState) -> dict[str, Any]:
     """Ask which specific allergens the customer has when none were named."""
@@ -183,11 +192,8 @@ def build_retrieval_node(retrieval_fn: Callable[..., list[dict]]):
             **limits,
         )
 
-        found = {"retrieved_items": items, "price_limited": ceiling is not None}
-        # A search with no results keeps the earlier list to refer back to.
-        if items:
-            found["last_suggested"] = [{"id": i.get("id"), "name": i["name"]} for i in items]
-        return found
+        # last_suggested is set by the response node, once it knows which cards are shown.
+        return {"retrieved_items": items, "price_limited": ceiling is not None}
 
     return retrieve_menu
 
@@ -283,13 +289,27 @@ def build_response_generation_node(llm):
             ask_dietary=ask_dietary,
         )
 
-        return {
+        updates = {
             "response": response_text,
             "dietary_asked": dietary_asked,
             "options": options,
         }
+        shown = cards_to_show(intent, bool(state.get("wants_cheaper")), retrieved, response_text)
+        updates["retrieved_items"] = shown
+        # Numbered as on screen, so "the second one" means the second card. No cards keeps the earlier list.
+        if shown:
+            updates["last_suggested"] = [{"id": i.get("id"), "name": i["name"]} for i in shown]
+        return updates
 
     return generate_response
+
+
+def cards_to_show(intent: str, wants_cheaper: bool, retrieved: list[dict], reply: str) -> list[dict]:
+    """Dish cards belong to suggestions; for other answers only the dishes the reply names get a card."""
+    if intent == "recommendation" or wants_cheaper:
+        return retrieved
+    text = reply.casefold()
+    return [item for item in retrieved if item.get("name") and item["name"].casefold() in text]
 
 
 # --------------------------------------------------

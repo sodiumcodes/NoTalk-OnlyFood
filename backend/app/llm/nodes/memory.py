@@ -26,6 +26,14 @@ def suggestions_note(state: AgentState) -> str:
     return f"\n\nDishes last shown to the customer, in order:\n{listed}"
 
 
+def cart_note(state: AgentState) -> str:
+    """The cart, so "does it have cheese?" right after adding a dish from its card can be resolved."""
+    names = [line["name"] for line in state.get("cart_lines") or [] if line.get("name")]
+    if not names:
+        return ""
+    return "\n\nItems in the customer's cart, in the order they were first added:\n" + "\n".join(f"- {n}" for n in names)
+
+
 def price_ceiling(state: AgentState) -> Decimal | None:
     """The price "something cheaper" has to beat, taken from this cafe's menu data."""
     menu = state.get("cafe_menu") or []

@@ -78,7 +78,7 @@ def test_listed_allergens_are_mentioned():
     reply = _Bot().ask("does the walnut brownie have nuts?", asks_allergens=True,
                        asked_dishes=["walnut brownie"], asked_allergens=["nuts"])
     assert "lists these allergens: tree nuts, egg." in reply
-    assert "includes nuts" in reply and "staff" not in reply
+    assert "includes tree nuts (nuts)" in reply and "staff" not in reply
 
 
 def test_an_allergen_that_is_not_listed_is_referred_to_staff():

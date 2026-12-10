@@ -22,7 +22,6 @@ from app.llm.nodes.user_input_node import (
     build_user_input_node,
     build_retrieval_node,
     build_response_generation_node,
-    ask_clarification,
     ask_allergens,
     add_follow_ups,
 )
@@ -66,7 +65,6 @@ def build_graph(
 
     # Register nodes.
     graph.add_node("user_input", user_input_node)
-    graph.add_node("clarification", ask_clarification)
     graph.add_node("ask_allergens", ask_allergens)
     graph.add_node("retrieval", retrieval_node)
     graph.add_node("dish_info", answer_from_data)
@@ -82,7 +80,6 @@ def build_graph(
         "user_input",
         route_after_user_input,
         {
-            "clarify": "clarification",
             "ask_allergens": "ask_allergens",
             "retrieve": "retrieval",
             "respond": "response",
@@ -94,7 +91,6 @@ def build_graph(
     # Define the remaining workflow transitions.
     # Every answer passes through follow_up, which adds the allergy question and cart warnings
     # and records the final reply in the conversation history.
-    graph.add_edge("clarification", "follow_up")
     graph.add_edge("ask_allergens", "follow_up")
     graph.add_edge("dish_info", "follow_up")
     graph.add_edge("cart", "follow_up")

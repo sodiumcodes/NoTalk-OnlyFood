@@ -23,6 +23,7 @@ from app.schemas.chat_schema import (
     ChatRequest,
     ChatResponse,
     ChatSuggestion,
+    SavedPreferences,
     SelectableOptionGroup,
 )
 from app.services import cart_service
@@ -147,6 +148,7 @@ async def chat(
             options=SelectableOptionGroup.model_validate(options) if options else None,
             # Re-read: the chat may have changed the cart.
             cart=cart_service.cart_snapshot(db, session_id, cafe_id=cafe_id),
+            preferences=SavedPreferences.from_state(result),
         )
 
     except HTTPException:

@@ -11,6 +11,8 @@ export function useSession(cafeId) {
   const [isClosed, setIsClosed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Diet and allergy answers the backend has saved for this session (null until known)
+  const [savedPreferences, setSavedPreferences] = useState(null);
 
   const storageKey = cafeId ? `cafe_session_id_${cafeId}` : null;
 
@@ -24,6 +26,7 @@ export function useSession(cafeId) {
 
     setLoading(true);
     setError(null);
+    setSavedPreferences(null);
     let storedId = null;
 
     // Wrap localStorage access in try/catch to handle private browsing restrictions
@@ -43,6 +46,7 @@ export function useSession(cafeId) {
           } catch (e) {}
         } else {
           setSessionId(storedId);
+          setSavedPreferences(status.preferences || null);
           setIsClosed(false);
           setLoading(false);
           return;
@@ -81,5 +85,5 @@ export function useSession(cafeId) {
     initSession();
   }, [initSession]);
 
-  return { sessionId, isClosed, setIsClosed, loading, error, refreshSession: initSession };
+  return { sessionId, isClosed, setIsClosed, loading, error, savedPreferences, refreshSession: initSession };
 }

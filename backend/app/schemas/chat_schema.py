@@ -89,12 +89,28 @@ class SelectableOptionGroup(BaseModel):
 
 
 # Schema for the response returned by the backend to the client.
+class SavedPreferences(BaseModel):
+    """The diet and allergy answers the backend is using, so the client shows the same filters."""
+    dietary_preference: DietaryPreference = "no_preference"
+    allergens: list[str] = Field(default_factory=list)
+    allergens_asked: bool = False
+
+    @classmethod
+    def from_state(cls, state: dict) -> "SavedPreferences":
+        return cls(
+            dietary_preference=state.get("dietary_preference") or "no_preference",
+            allergens=list(state.get("allergens") or []),
+            allergens_asked=bool(state.get("allergens_asked")),
+        )
+
+
 class ChatResponse(BaseModel):
     session_id: UUID
     response: str
     suggestions: list[ChatSuggestion] = Field(default_factory=list)
     options: SelectableOptionGroup | None = None
     cart: CartResponse | None = None
+    preferences: SavedPreferences | None = None
 
 class ChatMessageResponse(BaseModel):
     """Schema representing one persisted conversation message."""
