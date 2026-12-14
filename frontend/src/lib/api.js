@@ -40,8 +40,8 @@ async function request(path, options = {}, timeoutMs = 8000) {
   }
 }
 
-// Cafe discovery endpoint
-export const getCafes = () => request("/cafes");
+// First call of every visit. A sleeping server can take about a minute to start, so it gets longer to answer.
+export const getCafes = () => request("/cafes", {}, 90000);
 
 // Session endpoints
 export const createSession = (cafeId) =>

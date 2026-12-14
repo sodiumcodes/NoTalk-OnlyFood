@@ -1,11 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import BotAvatar from "./BotAvatar";
 import Icon from "./Icon";
 import SuggestionCard from "./SuggestionCard";
 import { TypingIndicator } from "./ChatMessage";
 
 const STARTERS = ["Show vegetarian dishes", "Something spicy", "Recommend a drink", "What's popular?"];
+
+const SLOW_START_MS = 5000;
 
 const CUISINE_TINTS = [
   "bg-terracotta-tint text-on-terracotta-tint",
@@ -73,13 +76,28 @@ function SpecialsSkeleton() {
   );
 }
 
+// A server that was asleep needs up to a minute, so the wait is explained instead of looking stuck
+function CafesLoading() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_START_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="flex flex-col gap-md" role="status">
+      {slow && <BotBubble>Just opening up for you. This can take up to a minute, thanks for waiting!</BotBubble>}
+      <TypingIndicator />
+    </div>
+  );
+}
+
 // How every visit starts: welcome, which cafe, today's specials, then a few things to ask.
 // specials: null while loading, [] when there are none to show.
 export default function ChatOpening({ cafes, cafesLoading, cafe, onSelectCafe, sessionId, specials, onAdd, onAsk, disabled }) {
   return (
     <section className="flex flex-col gap-md" aria-label="Welcome">
       <BotBubble>Hi, welcome! I&apos;m your cafe assistant. I can help you find something tasty and get your order ready.</BotBubble>
-      {cafesLoading ? <TypingIndicator /> : <BotBubble>Select which cafe you are in:</BotBubble>}
+      {cafesLoading ? <CafesLoading /> : <BotBubble>Select which cafe you are in:</BotBubble>}
 
       {!cafesLoading && !cafe && <CafePicker cafes={cafes} onSelect={onSelectCafe} />}
 
