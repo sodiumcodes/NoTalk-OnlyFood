@@ -55,3 +55,28 @@ def test_preferences_persist_per_session_and_expire(client, db_session):
     db_session.commit()
     assert retention_service.cleanup_retention(db_session, days=30)["preferences_cleared"] == 1
     assert stored(allergic) is None and stored(other) is not None
+
+
+def test_allergies_chosen_at_checkout_are_used_by_the_chat(client, db_session):
+    seen = []
+    app.state.graph = build_graph(_LLM(), lambda **kw: seen.append(list(kw["allergens"])) or [])
+    sid = client.post("/api/v1/sessions", json={"cafe_id": "CAFE001"}).json()["session_id"]
+    url = f"/api/v1/sessions/{sid}/allergies"
+
+    assert client.put(url, json={"allergens": ["Dairy", "soy"]}).json()["allergens"] == ["milk", "soy"]
+    client.post("/api/v1/chat", json={"session_id": sid, "message": "suggest something"})
+    assert seen[-1] == ["milk", "soy"]
+
+    # The list is complete each time, so an empty one clears it.
+    assert client.put(url, json={"allergens": []}).json() == {
+        "dietary_preference": "no_preference", "allergens": [], "allergens_asked": True}
+    assert client.put(url, json={"allergens": ["x" * 51]}).status_code == 422
+    client.post(f"/api/v1/sessions/{sid}/close")
+    assert client.put(url, json={"allergens": []}).status_code == 409
+
+
+def test_the_extra_cart_routes_are_gone(client, db_session):
+    sid = client.post("/api/v1/sessions", json={"cafe_id": "CAFE001"}).json()["session_id"]
+    body = {"item_id": 1, "quantity": 1, "expected_version": 1}
+    assert client.post(f"/api/v1/cart/{sid}", json=body).status_code == 405
+    assert client.request("DELETE", f"/api/v1/cart/{sid}", json=body).status_code == 405

@@ -13,6 +13,23 @@ from app.core.dietary import DietaryPreference, normalize_dietary_preference
 from app.schemas.cart_schema import CartResponse
 
 
+def clean_allergens(value: list[str]) -> list[str]:
+    cleaned = [item.strip() for item in value if item.strip()]
+    if any(len(item) > 50 for item in cleaned):
+        raise ValueError("Each allergen name must be at most 50 characters.")
+    return cleaned
+
+
+class AllergiesUpdate(BaseModel):
+    """The complete list of allergies chosen at checkout; empty means none."""
+    allergens: list[str] = Field(max_length=20)
+
+    @field_validator("allergens")
+    @classmethod
+    def validate_allergens(cls, value: list[str]) -> list[str]:
+        return clean_allergens(value)
+
+
 class SelectedOptions(BaseModel):
     """Validated structured options selected by the user via UI chips."""
     dietary: DietaryPreference | None = None
@@ -32,17 +49,7 @@ class SelectedOptions(BaseModel):
     @field_validator("allergens")
     @classmethod
     def validate_allergens(cls, value: list[str] | None) -> list[str] | None:
-        if value is None:
-            return None
-        cleaned: list[str] = []
-        for item in value:
-            s = item.strip()
-            if not s:
-                continue
-            if len(s) > 50:
-                raise ValueError("Each allergen name must be at most 50 characters.")
-            cleaned.append(s)
-        return cleaned
+        return None if value is None else clean_allergens(value)
 
 
 # Schema for incoming chat requests from the client.

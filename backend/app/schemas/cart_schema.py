@@ -35,11 +35,6 @@ class CartItemUpdate(BaseModel):
             return value.strip()
         return value
 
-class CartItemRemove(BaseModel):
-    """Schema to explicitly remove an item from the cart."""
-    item_id: int = Field(gt=0)
-    expected_version: int = Field(ge=1)
-
 class CartLineResponse(BaseModel):
     """Snapshot of a single cart line with calculated totals."""
     model_config = ConfigDict(from_attributes=True)
@@ -64,8 +59,3 @@ class CartResponse(BaseModel):
     lines: list[CartLineResponse] = Field(default_factory=list)
     total: Decimal = Field(default=Decimal("0.00"))
     unavailable_lines: list[UnavailableCartLine] = Field(default_factory=list)
-
-    @property
-    def items(self) -> list[CartLineResponse]:
-        # Alias for lines to support interchangeable naming
-        return self.lines

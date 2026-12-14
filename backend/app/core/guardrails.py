@@ -155,6 +155,7 @@ def build_fallback_reply(
     cafe_name: str,
     has_allergies: bool,
     ask_dietary: bool,
+    noted_request: str = "",
 ) -> str:
     """A short reply made only from database data, used when the model's reply is rejected."""
     unavailable = {i["name"] for i in cafe_menu if not i.get("is_available", True)}
@@ -163,8 +164,12 @@ def build_fallback_reply(
     if names:
         listed = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
         reply = f"Have a look at {listed} — the cards have the details."
+    elif noted_request:
+        return "To be sure of that, please have a word with our staff. Sorry for any inconvenience!"
     elif ask_dietary:
         return "Happy to help! Are you after veg, non-veg or egg?"
+    elif intent == "small_talk":
+        return "Great! Is there anything else I can get for you?"
     elif intent == "greeting":
         reply = f"Hey, welcome to {cafe_name}! What are you in the mood for?"
     else:

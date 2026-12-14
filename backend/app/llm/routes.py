@@ -23,7 +23,7 @@ def route_after_user_input(state: AgentState) -> str:
     intent = state.get("intent", "unclear")
 
     # Greetings, general questions and preference updates need no menu retrieval.
-    if intent in ("greeting", "general_question", "preference_only", "unclear"):
+    if intent in ("greeting", "small_talk", "general_question", "preference_only", "unclear"):
         return "respond"
 
     # Menu-related requests route directly to retrieval (the response node asks about diet first if the dishes differ).

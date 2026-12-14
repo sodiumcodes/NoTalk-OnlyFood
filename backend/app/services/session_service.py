@@ -14,7 +14,7 @@ from uuid import UUID
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session as DBSession
 from app.core.config import settings
-from app.core.dietary import normalize_dietary_preference
+from app.core.dietary import canonical_allergens, normalize_dietary_preference
 from app.database.models.cafe import Cafe
 from app.database.models.session import ChatSession
 from app.errors.session_error import (
@@ -145,6 +145,18 @@ def save_preferences(db: DBSession, session_id: UUID, state: dict) -> None:
     except Exception:
         db.rollback()
         raise
+
+
+def save_allergies(db: DBSession, session_id: UUID, allergens: list[str]) -> dict:
+    """Replace the allergies of an active session and return its saved preferences."""
+    chat_session = validate_session_active(db, session_id, slide_activity=True)
+    preferences = {
+        **load_preferences(chat_session),
+        "allergens": sorted(canonical_allergens(allergens)),
+        "allergens_asked": True,
+    }
+    save_preferences(db, session_id, preferences)
+    return preferences
 
 
 def close_chat_session(db: DBSession, session_id: UUID) -> ChatSession:

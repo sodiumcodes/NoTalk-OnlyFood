@@ -45,7 +45,7 @@ flowchart TD
     U -->|named dish or cafe question| D[dish_info]
     U -->|allergies not named| A[ask_allergens]
     U -->|recommendation / menu_question / cheaper| R[retrieval]
-    U -->|greeting / general_question / preference_only / unclear| P[response]
+    U -->|greeting / small_talk / general_question / preference_only / unclear| P[response]
     R --> P
     C --> F[follow_up]
     D --> F
@@ -59,7 +59,7 @@ flowchart TD
 - `dish_info` answers price, allergen, detail and cafe-info questions from stored data without the reply model.
 - `retrieval` runs the filtered vector search (with a price ceiling for "something cheaper").
 - `response` writes the reply with structured output (for an unclear message, one short question that fits the conversation) (`ChatReply`: text plus the dishes it names). A reply that names an unretrieved dish, states a price or makes a safety claim is regenerated once and then replaced by a reply built from data. It also offers the diet question the first time it is relevant, and decides which dish cards are shown: all retrieved dishes for a recommendation or "something cheaper", otherwise only the dishes the reply names.
-- `follow_up` runs last on every path: when the message added a dish it states that dish's listed allergens and shows the allergy options, warns about cart items that contain a declared allergen, notes cart items whose allergens are not specified, and records the final reply in the conversation history.
+- `follow_up` runs last on every path: it warns about cart items that contain a declared allergen, notes cart items whose allergens are not specified, and records the final reply in the conversation history.
 
 3. **Endpoint, after the graph:** preferences are saved (also when the graph fails), the reply passes the output guardrail for unavailable dishes, the assistant message is saved, and the response carries the reply, suggestion cards, option chips, the current cart and the saved preferences (which the UI shows as its active filters).
 

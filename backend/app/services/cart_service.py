@@ -158,12 +158,6 @@ def remove_item(db: Session, session_id: UUID, item_id: int, expected_version: i
     return update_item(db, session_id, item_id, quantity=0, special_request=None, expected_version=expected_version)
 
 
-def clear_cart(db: Session, session_id: UUID, expected_version: int) -> CartResponse:
-    """Remove all items from the cart."""
-    chat_session = validate_session_active(db, session_id, slide_activity=True)
-    return _mutate_cart(db, session_id, expected_version, lambda _: [], cafe_id=chat_session.cafe_id)
-
-
 def _mutate_cart(db: Session, session_id: UUID, expected_version: int, mutate_fn,
                  cafe_id: str | None = None) -> CartResponse:
     """Apply a cart change only if the client's version matches. Callers validate the session."""

@@ -2,19 +2,12 @@
 
 import { useState } from "react";
 import Icon from "./Icon";
-import { capitalize } from "../lib/format";
+import { toggleAllergen, withExtraOptions } from "../lib/allergens";
 
 const PROMPTS = {
   dietary: "Dietary preference:",
   allergens: "Any allergens to avoid?",
 };
-
-// Saved allergies missing from the standard list still need a chip, or confirming would drop them
-function withSavedOptions(options, saved) {
-  const known = options.map((o) => o.value);
-  const extra = saved.filter((v) => !known.includes(v)).map((v) => ({ label: capitalize(v), value: v }));
-  return [...options.filter((o) => o.value !== "none"), ...extra, ...options.filter((o) => o.value === "none")];
-}
 
 // Quick-reply chips for a structured question from the bot (single- or multi-select).
 // Allergies the customer already gave start selected, so the confirmed answer is the complete list.
@@ -22,7 +15,7 @@ export default function QuickReplies({ group, onSelect, disabled, savedAllergens
   const saved = group.key === "allergens" ? savedAllergens : [];
   const [chosen, setChosen] = useState(saved);
   const [submitted, setSubmitted] = useState(false);
-  const options = group.key === "allergens" ? withSavedOptions(group.options, [...new Set([...saved, ...chosen])]) : group.options;
+  const options = group.key === "allergens" ? withExtraOptions(group.options, [...saved, ...chosen]) : group.options;
   const isMulti = group.type === "multi_select";
   const locked = disabled || submitted;
 
@@ -43,11 +36,7 @@ export default function QuickReplies({ group, onSelect, disabled, savedAllergens
       submit([value]);
       return;
     }
-    setChosen((prev) => {
-      if (value === "none") return prev.includes("none") ? [] : ["none"];
-      const withoutNone = prev.filter((v) => v !== "none");
-      return withoutNone.includes(value) ? withoutNone.filter((v) => v !== value) : [...withoutNone, value];
-    });
+    setChosen((prev) => toggleAllergen(prev, value));
   };
 
   return (

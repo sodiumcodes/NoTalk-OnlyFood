@@ -6,7 +6,8 @@ The input model classifies every message into one intent and extracts the detail
 
 | Intent | Example | Handling |
 |---|---|---|
-| `greeting` | "Hi", "thanks!", "great to know" | Short reply, no search |
+| `greeting` | "Hi", "good morning" | Short reply, no search; a welcome only at the start of the chat |
+| `small_talk` | "okay", "thanks!", "great to know" | Short reply that follows on from the last message. Right after a special request was noted, it says to speak to our staff to be sure of it and apologises for any inconvenience |
 | `recommendation` | "Something spicy and vegetarian", "what do you have?", "I don't like thick bread" | Filtered semantic search, then a reply with suggestion cards |
 | `menu_question` | "Does the pasta have nuts?", "How much is the brownie?" | A named dish is answered from stored data; otherwise a filtered search |
 | `general_question` | "Do you have Wi-Fi?", "When do you close?", "Any discount?" | Cafe facts from `cafes.info`; a discount or free-item request gets "prices are as listed on the menu", with no search; otherwise a short reply |
@@ -20,8 +21,8 @@ Off-topic, injection and profane messages never reach the model: the input guard
 
 There are no explicit stages. Each message is routed on its own (see `architecture.md` §3):
 
-- cart request → `cart`; a question about a named dish or the cafe → `dish_info`; allergies mentioned but not named → `ask_allergens`; recommendation, menu question or "something cheaper" → `retrieval` → `response`; greeting, general question, preference or unclear → `response`.
-- Every path ends in `follow_up`, which adds the allergens and allergy options of a dish just added, and cart allergy warnings.
+- cart request → `cart`; a question about a named dish or the cafe → `dish_info`; allergies mentioned but not named → `ask_allergens`; recommendation, menu question or "something cheaper" → `retrieval` → `response`; greeting, small talk, general question, preference or unclear → `response`.
+- Every path ends in `follow_up`, which adds cart allergy warnings.
 - The cart lives in the `carts` table, not in graph state. UI quantity steppers and special-request fields call `PATCH /api/v1/cart/{session_id}` directly, without the LLM.
 - Cart mutations include the version last read by the client. A stale update receives `409`; the UI reloads the latest cart.
 - Order type and table number or contact are collected by the UI form at checkout and sent with the order request; the bot does not ask for them.
@@ -33,10 +34,10 @@ There are no explicit stages. Each message is routed on its own (see `architectu
 ### Diet and allergy questions
 - Preferences are `dietary_preference` (`veg`, `egg`, `non_veg`, `no_preference`), `allergens` (canonical names such as `milk`, `tree nuts`, `peanuts`) and the flags `dietary_asked` and `allergens_asked`. They are saved in `sessions.preferences` after every turn.
 - The diet question is asked once, before any dish is shown: the first time a recommendation finds dishes of more than one diet type and no diet is known, as single-select chips. The answer then brings the dishes first asked for. It is never asked on a greeting, or when all the matches are of one type.
-- Every dish added, from its card or by chat, is followed by its listed allergens and the allergy options as multi-select chips (including "None"). Allergies already saved are selected, so a confirmed answer is the complete list.
+- Allergies are asked at checkout, not in the chat. "Review & Order" opens a pop-up with the dishes and their listed allergens on one side and the allergens to avoid on the other, with saved ones already selected. A dish that lists a selected allergen is highlighted. "Continue" saves the list and opens the order form.
 - A customer who says they have allergies without naming them is asked which ones (chips) before any search or cart change in that message.
 - A tapped chip wins over what the model reads from the same message.
-- Adding a dish from its card goes straight to the cart endpoint; the UI shows the allergens, a warning if one matches a saved allergy, and the allergy options.
+- Adding a dish from its card goes straight to the cart endpoint; the UI only adds a warning if the dish lists an allergy the customer has already given.
 - Each chat response returns the saved preferences, and the UI's active filters show them, so an allergy typed in chat appears there too. Declared allergens are excluded from search by the `allergens` column and by whole words in the description.
 
 ### Conversation memory

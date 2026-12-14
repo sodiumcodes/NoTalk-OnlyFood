@@ -16,37 +16,17 @@ import {
 import ChatOpening from "../components/ChatOpening";
 import ChatMessage, { TypingIndicator } from "../components/ChatMessage";
 import CartPanel from "../components/CartPanel";
+import AllergyCheck from "../components/AllergyCheck";
 import OrderModal from "../components/OrderModal";
 import OrderConfirmation from "../components/OrderConfirmation";
 import OrderHistoryModal from "../components/OrderHistoryModal";
 import Icon from "../components/Icon";
 import { capitalize } from "../lib/format";
+import { findConflicts } from "../lib/allergens";
 
 const RECENT_ORDERS_KEY = "cafe_customer_orders";
 const ACTIVE_ORDER_KEY = "cafe_active_order";
 const CANCELLED_NOTICE = "Your order has been cancelled. You're welcome to start a new order whenever you're ready!";
-
-// Shown under every dish added from its card, like the bot's own allergy question
-const ALLERGY_OPTIONS = {
-  key: "allergens",
-  type: "multi_select",
-  options: [
-    { label: "Dairy / Milk", value: "milk" },
-    { label: "Gluten", value: "gluten" },
-    { label: "Peanuts", value: "peanuts" },
-    { label: "Tree Nuts", value: "tree nuts" },
-    { label: "Egg", value: "egg" },
-    { label: "Soy", value: "soy" },
-    { label: "None", value: "none" },
-  ],
-};
-
-// Same names the backend uses: "dairy" is milk, "nuts" are tree nuts, plurals match singulars
-const ALLERGEN_ALIASES = { dairy: "milk", lactose: "milk", nut: "tree nuts", nuts: "tree nuts", peanut: "peanuts", eggs: "egg", soya: "soy", soybean: "soy" };
-const allergenKey = (a) => {
-  const key = String(a).trim().toLowerCase();
-  return ALLERGEN_ALIASES[key] || key;
-};
 
 const toAppliedPreferences = (prefs) => ({
   dietary: !prefs?.dietary_preference || prefs.dietary_preference === "no_preference" ? null : prefs.dietary_preference,
@@ -129,6 +109,7 @@ export default function OrderingPage() {
   const [inputValue, setInputValue] = useState("");
   const [sending, setSending] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
+  const [allergyOpen, setAllergyOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [completedOrder, setCompletedOrder] = useState(null);
   const [orderNotice, setOrderNotice] = useState(null);
@@ -199,6 +180,7 @@ export default function OrderingPage() {
     setCompletedOrder(null);
     setOrderNotice(null);
     setCartOpen(false);
+    setAllergyOpen(false);
     setCheckoutOpen(false);
     resetCart();
     scrollRef.current?.scrollTo({ top: 0 });
@@ -366,7 +348,7 @@ export default function OrderingPage() {
     });
   };
 
-  // Add a suggested item and echo what the menu data says about its allergens
+  // Add a suggested item. Allergies are asked at checkout, so only a clash with a saved one is mentioned here.
   const handleAddItem = async (itemId) => {
     let matchedItem = specials?.find((s) => s.item_id === itemId) || null;
     for (const msg of matchedItem ? [] : messages) {
@@ -386,26 +368,19 @@ export default function OrderingPage() {
       throw new Error(result?.reason || `Could not add ${name} to your cart.`);
     }
 
-    // What the menu lists, then the allergy options with the customer's saved ones already selected
-    const notes = [];
-    const declared = appliedPreferences.allergens.map(allergenKey);
-    const conflicts = itemAllergens.filter((a) => declared.includes(allergenKey(a)));
-    if (conflicts.length > 0) {
-      notes.push({ tone: "danger", text: `Heads up: ${name} lists ${conflicts.join(", ")}, which you said you avoid. Please check with our staff.` });
-    }
-    notes.push(
-      itemAllergens.length > 0
-        ? { tone: "amber", text: `Allergens listed in the menu: ${itemAllergens.join(", ")}.` }
-        : { tone: "amber", text: "No allergens are listed in the menu for this dish. Please check with our staff." }
-    );
+    const conflicts = findConflicts(itemAllergens, appliedPreferences.allergens);
+    const notes = conflicts.length
+      ? [{ tone: "danger", text: `Heads up: ${name} lists ${conflicts.join(", ")}, which you said you avoid. Please check with our staff.` }]
+      : [];
 
     setMessages((prev) => [
       ...prev,
-      { role: "assistant", content: `Added ${name} to your cart.`, notes, options: ALLERGY_OPTIONS, created_at: nowIso() },
+      { role: "assistant", content: `Added ${name} to your cart.`, notes, created_at: nowIso() },
     ]);
   };
 
   const closeCart = useCallback(() => setCartOpen(false), []);
+  const closeAllergyCheck = useCallback(() => setAllergyOpen(false), []);
   const closeCheckout = useCallback(() => setCheckoutOpen(false), []);
   const closeHistory = useCallback(() => setHistoryOpen(false), []);
 
@@ -631,11 +606,24 @@ export default function OrderingPage() {
             onRemoveItem={removeItem}
             onCheckout={() => {
               setCartOpen(false);
-              setCheckoutOpen(true);
+              setAllergyOpen(true);
             }}
             disabled={sending || isClosed}
           />
       </div>
+
+      <AllergyCheck
+        sessionId={sessionId}
+        lines={cart.lines || []}
+        savedAllergens={appliedPreferences.allergens}
+        isOpen={allergyOpen}
+        onClose={closeAllergyCheck}
+        onContinue={(saved) => {
+          setAppliedPreferences(toAppliedPreferences(saved));
+          setAllergyOpen(false);
+          setCheckoutOpen(true);
+        }}
+      />
 
       <OrderModal
         sessionId={sessionId}

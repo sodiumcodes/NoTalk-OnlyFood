@@ -4,6 +4,7 @@ from app.core.dietary import DietaryPreference
 
 Intent = Literal[
     "greeting",
+    "small_talk",
     "recommendation",
     "menu_question",
     "general_question",
@@ -62,8 +63,8 @@ class AgentState(TypedDict, total=False):
     last_suggested: list[dict]
     # The search that waits for the answer to the diet question
     pending_query: str
-    # Dishes this turn's message added to the cart
-    added_dishes: list[str]
+    # The special request noted in the last reply, for an "okay" that follows it
+    noted_request: str
 
     # Per-turn output
     response: str

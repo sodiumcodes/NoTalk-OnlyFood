@@ -26,6 +26,9 @@ Response `200`: `{ "session_id": "uuid", "status": "closed" }`
 ### `GET /api/v1/sessions/{session_id}/specials`
 Today's specials for the session's cafe, as a list of the same objects as `suggestions` in `/chat`. The menu files do not mark specials, so `SPECIALS_COUNT` (4) available dishes are picked from the date in `CAFE_TIMEZONE`, from different categories where possible. They are the same for everyone all day, and the saved diet and allergies are filtered out as in a search. Errors: `404` unknown session, `409` completed or closed, `410` expired.
 
+### `PUT /api/v1/sessions/{session_id}/allergies`
+Save the allergies chosen at checkout, for example `{ "allergens": ["milk", "soy"] }`. The list is complete: it replaces the saved one, and `[]` means none. The chat uses the same list. Response `200`: the `preferences` object of `/chat`. Errors: `404`, `409` and `410` as for `/chat`, `422` invalid list, `429` (shares the cart limits).
+
 ### `GET /api/v1/sessions/{session_id}/messages?limit=50`
 The most recent messages (`limit` 1 to 100), in chronological order.
 Response `200`:

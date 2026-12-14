@@ -102,6 +102,13 @@ PRICE_QUESTION = re.compile(r"\bhow\s+much\b|\bprice\s+(?:of|for)\b|\bwhat(?:'s|
 DISCOUNT_REQUEST = re.compile(r"\bdiscounts?\b|\bcoupons?\b|\bpromo(?:\s*code)?\b|\bfor\s+free\b|\bfree\s+of\s+cost\b", re.I)
 
 
+# A message that only acknowledges the last reply. The model tends to read these as a greeting.
+ACKNOWLEDGEMENT = re.compile(
+    r"(?:(?:oh|ah|hmm+|ok(?:ay)?|k|cool|great|nice|perfect|alright|all right|fine|sure|got it|thanks?|thank you|thx|"
+    r"good|no problem|np)[\s,.!]*)+", re.I,
+)
+
+
 def build_user_input_node(llm):
 
     structured_llm = llm.with_structured_output(UserInputAnalysis)
@@ -109,7 +116,7 @@ def build_user_input_node(llm):
     def process_user_input(state: AgentState) -> dict[str, Any]:
         # Per-turn outputs start empty so earlier suggestions or option buttons are not re-sent.
         updates: dict[str, Any] = {
-            "retrieved_items": [], "options": None, "pending_query": "", "added_dishes": [],
+            "retrieved_items": [], "options": None, "pending_query": "", "noted_request": "",
         }
 
         # Button answers are explicit, so they are applied first and win over the text this turn.
@@ -142,13 +149,17 @@ def build_user_input_node(llm):
             None if chosen.get("allergens") is not None else stated_allergens,
         ))
 
+        intent = result.intent
+        if DISCOUNT_REQUEST.search(user_query) and intent in ("recommendation", "menu_question"):
+            intent = "general_question"
+        elif intent in ("greeting", "unclear") and ACKNOWLEDGEMENT.fullmatch(user_query):
+            intent = "small_talk"
+
         cheaper = result.wants_cheaper
         updates.update({
-            "intent": (
-                "general_question"
-                if DISCOUNT_REQUEST.search(user_query) and result.intent in ("recommendation", "menu_question")
-                else result.intent
-            ),
+            "intent": intent,
+            # Still needed for this reply: "okay" right after a special request was noted.
+            "noted_request": (state.get("noted_request") or "") if intent == "small_talk" else "",
             "allergies_unnamed": bool(preferences.allergies_unnamed) and chosen.get("allergens") is None,
             # The model sometimes misses a plain price question, and then the reply model may not state prices.
             "asks_price": (result.asks_price or bool(PRICE_QUESTION.search(user_query))) and not cheaper,
@@ -168,7 +179,7 @@ def build_user_input_node(llm):
         if pending:
             if updates["allergies_unnamed"]:
                 updates["pending_query"] = pending
-            elif chosen.get("dietary") is not None or result.intent in ("preference_only", "unclear"):
+            elif chosen.get("dietary") is not None or intent in ("preference_only", "unclear", "small_talk"):
                 updates.update({"intent": "recommendation", "search_query": pending})
         return updates
 
@@ -304,6 +315,15 @@ def build_response_generation_node(llm):
             )
             options = option_group("dietary", "single_select", DIETARY_QUESTION_OPTIONS)
 
+        noted_request = state.get("noted_request") or ""
+        if noted_request:
+            jit_instruction = (
+                f'\n\nInstruction: You have just noted the special request "{noted_request}" and said it can\'t be '
+                "promised. The customer is acknowledging that. In one or two short sentences, tell them that to be "
+                "sure of it they can speak to our staff, and apologise for any inconvenience. Do not greet them, "
+                "do not promise the request and do not name the dish."
+            )
+
         system_prompt = build_response_system_prompt(
             cafe_name=state.get("cafe_name") or "our cafe",
             cafe_tagline=state.get("cafe_tagline"),
@@ -333,6 +353,7 @@ def build_response_generation_node(llm):
             cafe_name=state.get("cafe_name") or "our cafe",
             has_allergies=bool(allergens),
             ask_dietary=ask_dietary,
+            noted_request=noted_request,
         )
 
         updates = {
@@ -340,6 +361,8 @@ def build_response_generation_node(llm):
             "dietary_asked": dietary_asked,
             "options": options,
             "pending_query": (state.get("search_query") or user_query) if ask_dietary else "",
+            # Said once, so a second "okay" does not repeat it.
+            "noted_request": "",
         }
         shown = retrieved if specials else cards_to_show(
             intent, bool(state.get("wants_cheaper")), retrieved, response_text
@@ -362,27 +385,12 @@ def cards_to_show(intent: str, wants_cheaper: bool, retrieved: list[dict], reply
 
 
 # --------------------------------------------------
-# Follow-up node: allergy question and cart allergen warnings
+# Follow-up node: cart allergen warnings
 # --------------------------------------------------
 
 def add_follow_ups(state: AgentState) -> dict[str, Any]:
     text = state.get("response", "")
-    options = state.get("options")
     cart_lines = state.get("cart_lines") or []
-    updates: dict[str, Any] = {}
-
-    # Every added dish comes with its listed allergens and the allergy options, as it does for a card add.
-    added = state.get("added_dishes") or []
-    listed = {item["name"]: item.get("allergens") for item in state.get("cafe_menu") or []}
-    for name in added:
-        allergens = ", ".join(listed.get(name) or [])
-        text += (
-            f"\n\nAllergens listed in the menu for {name}: {allergens}." if allergens
-            else f"\n\nNo allergens are listed in the menu for {name}, so please check with our staff."
-        )
-    if added and options is None:
-        options = allergy_question()
-        updates["allergens_asked"] = True
 
     declared = state.get("allergens") or []
     avoid = avoid_set(declared)
@@ -409,8 +417,6 @@ def add_follow_ups(state: AgentState) -> dict[str, Any]:
         )
 
     return {
-        **updates,
         "response": text,
         "messages": [AIMessage(content=text)],
-        "options": options,
     }
