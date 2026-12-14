@@ -57,8 +57,13 @@ class AgentState(TypedDict, total=False):
     # Retrieval results; price_limited is True when the search was limited to cheaper dishes
     retrieved_items: list[dict]
     price_limited: bool
+    showing_specials: bool
     # Id and name of the dishes last shown, in the order shown (kept across turns)
     last_suggested: list[dict]
+    # The search that waits for the answer to the diet question
+    pending_query: str
+    # Dishes this turn's message added to the cart
+    added_dishes: list[str]
 
     # Per-turn output
     response: str

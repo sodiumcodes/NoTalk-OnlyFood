@@ -60,7 +60,7 @@ def _noted(note: str) -> str:
     return f' I\'ve noted "{note}" for our staff, though I can\'t promise it.'
 
 
-def _add(db, session_id: UUID, action: dict, menu: list[dict]) -> str:
+def _add(db, session_id: UUID, action: dict, menu: list[dict], added: list[str]) -> str:
     dish = (action.get("dish") or "").strip()
     if not dish:
         return ASK_WHICH_CHANGE
@@ -89,6 +89,8 @@ def _add(db, session_id: UUID, action: dict, menu: list[dict]) -> str:
             return _limit_answer()
         updated = cart_service.add_item(db, session_id, item["id"], count, note, cart.version)
         total = next(l.quantity for l in updated.lines if l.item_id == item["id"])
+        if item["name"] not in added:
+            added.append(item["name"])
         answer = f"I've added {count} × {item['name']}, so you have {total} in your cart."
         if quantity is None:
             answer += " Just say if you want more."
@@ -175,6 +177,7 @@ def _review(db, session_id: UUID) -> str:
 def handle_cart(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
     actions = state.get("cart_actions") or []
     parts: list[str] = []
+    added: list[str] = []
     updates: dict[str, Any] = {}
     if actions:
         configurable = config["configurable"]
@@ -190,10 +193,11 @@ def handle_cart(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
             elif unnamed_allergy:
                 parts.append(ASK_ALLERGENS)
             else:
-                parts.append(_add(db, session_id, action, menu))
+                parts.append(_add(db, session_id, action, menu, added))
         # The follow-up step checks the updated cart for allergens.
         cart = cart_service.cart_snapshot(db, session_id, cafe_id=state.get("cafe_id"))
         updates["cart_lines"] = [{"name": line.name, "allergens": line.allergens} for line in cart.lines]
+        updates["added_dishes"] = added
     else:
         parts.append(ASK_WHICH_CHANGE)
 

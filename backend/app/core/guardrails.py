@@ -163,6 +163,8 @@ def build_fallback_reply(
     if names:
         listed = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
         reply = f"Have a look at {listed} — the cards have the details."
+    elif ask_dietary:
+        return "Happy to help! Are you after veg, non-veg or egg?"
     elif intent == "greeting":
         reply = f"Hey, welcome to {cafe_name}! What are you in the mood for?"
     else:
@@ -170,8 +172,6 @@ def build_fallback_reply(
 
     if has_allergies:
         reply += " Please check allergens with our staff before ordering."
-    if ask_dietary:
-        reply += " Are you after veg, non-veg or egg?"
     return reply
 
 

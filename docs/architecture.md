@@ -59,7 +59,7 @@ flowchart TD
 - `dish_info` answers price, allergen, detail and cafe-info questions from stored data without the reply model.
 - `retrieval` runs the filtered vector search (with a price ceiling for "something cheaper").
 - `response` writes the reply with structured output (for an unclear message, one short question that fits the conversation) (`ChatReply`: text plus the dishes it names). A reply that names an unretrieved dish, states a price or makes a safety claim is regenerated once and then replaced by a reply built from data. It also offers the diet question the first time it is relevant, and decides which dish cards are shown: all retrieved dishes for a recommendation or "something cheaper", otherwise only the dishes the reply names.
-- `follow_up` runs last on every path: it asks the allergy question once when the cart has items, warns about cart items that contain a declared allergen, notes cart items whose allergens are not specified, and records the final reply in the conversation history.
+- `follow_up` runs last on every path: when the message added a dish it states that dish's listed allergens and shows the allergy options, warns about cart items that contain a declared allergen, notes cart items whose allergens are not specified, and records the final reply in the conversation history.
 
 3. **Endpoint, after the graph:** preferences are saved (also when the graph fails), the reply passes the output guardrail for unavailable dishes, the assistant message is saved, and the response carries the reply, suggestion cards, option chips, the current cart and the saved preferences (which the UI shows as its active filters).
 
@@ -73,7 +73,8 @@ The Confirm step never runs in the graph: the frontend calls the order endpoint,
 
 1. The input model turns the request into a search query; the diet preference, declared allergens and an optional price ceiling come from state.
 2. SQL filters: the session's cafe, `is_available = true`, not deleted, an allowed `diet_label` once a diet is set (`veg` → veg; `egg` → veg, egg; `non_veg` → veg, egg, non_veg; `unclear` items are hidden), no declared allergen in the `allergens` column or as a whole word in the description (shared vocabulary in `app/core/dietary.py`), and `price < ceiling` when the customer asked for something cheaper.
-3. Rank by cosine distance on a `halfvec` HNSW index (`hnsw.iterative_scan = strict_order` so filters never cut the result short) and return the top `RETRIEVAL_TOP_K` (default 5) with price and diet fields.
+3. A request for today's specials skips the search and returns the day's specials (`services/specials_service.py`) instead.
+4. Otherwise rank by cosine distance on a `halfvec` HNSW index (`hnsw.iterative_scan = strict_order` so filters never cut the result short) and return the top `RETRIEVAL_TOP_K` (default 5) with price and diet fields.
 
 One embedding per item, built from the text `Name / Category / Description / Allergens` (`menu_service.build_embedding_text`). No chunking.
 

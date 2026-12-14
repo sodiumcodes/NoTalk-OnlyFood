@@ -2,21 +2,32 @@
 
 import { useState } from "react";
 import Icon from "./Icon";
+import { capitalize } from "../lib/format";
 
 const PROMPTS = {
   dietary: "Dietary preference:",
   allergens: "Any allergens to avoid?",
 };
 
-// Quick-reply chips for a structured question from the bot (single- or multi-select)
-export default function QuickReplies({ group, onSelect, disabled }) {
-  const [chosen, setChosen] = useState([]);
+// Saved allergies missing from the standard list still need a chip, or confirming would drop them
+function withSavedOptions(options, saved) {
+  const known = options.map((o) => o.value);
+  const extra = saved.filter((v) => !known.includes(v)).map((v) => ({ label: capitalize(v), value: v }));
+  return [...options.filter((o) => o.value !== "none"), ...extra, ...options.filter((o) => o.value === "none")];
+}
+
+// Quick-reply chips for a structured question from the bot (single- or multi-select).
+// Allergies the customer already gave start selected, so the confirmed answer is the complete list.
+export default function QuickReplies({ group, onSelect, disabled, savedAllergens = [] }) {
+  const saved = group.key === "allergens" ? savedAllergens : [];
+  const [chosen, setChosen] = useState(saved);
   const [submitted, setSubmitted] = useState(false);
+  const options = group.key === "allergens" ? withSavedOptions(group.options, [...new Set([...saved, ...chosen])]) : group.options;
   const isMulti = group.type === "multi_select";
   const locked = disabled || submitted;
 
   const submit = (values) => {
-    const labels = group.options.filter((o) => values.includes(o.value)).map((o) => o.label);
+    const labels = options.filter((o) => values.includes(o.value)).map((o) => o.label);
     setSubmitted(true);
     let text = labels.join(", ");
     if (group.key === "allergens") {
@@ -43,7 +54,7 @@ export default function QuickReplies({ group, onSelect, disabled }) {
     <div className="pl-xl lg:pl-2xl flex flex-col gap-sm w-full">
       <span className="font-label text-label-sm text-taupe-accessible">{PROMPTS[group.key] || "Choose an option:"}</span>
       <div className="flex flex-wrap gap-sm">
-        {group.options.map((opt) => {
+        {options.map((opt) => {
           const selected = chosen.includes(opt.value);
           const selectedStyle = isMulti
             ? "bg-amber-tint border border-amber text-on-amber-tint"

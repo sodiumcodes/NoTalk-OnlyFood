@@ -74,6 +74,11 @@ class ChatSuggestion(BaseModel):
     image_url: str | None = None
     description: str | None = None
 
+    @classmethod
+    def from_item(cls, item: dict) -> "ChatSuggestion":
+        fields = ("name", "price", "diet_label", "allergens", "image_url", "description")
+        return cls(item_id=item["id"], **{field: item.get(field) for field in fields})
+
 
 class SelectableOptionItem(BaseModel):
     """An individual selectable button or chip option."""

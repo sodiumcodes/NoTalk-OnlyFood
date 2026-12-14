@@ -29,6 +29,7 @@ from app.schemas.chat_schema import (
 from app.services import cart_service
 from app.services.chat_service import get_chat_history, save_chat_message, to_langchain_messages
 from app.services.menu_service import get_cafe_menu_summary
+from app.services.specials_service import todays_specials
 from app.services.session_service import load_preferences, save_preferences, validate_session_active
 
 logger = logging.getLogger(__name__)
@@ -94,6 +95,8 @@ async def chat(
         ]
         cart = cart_service.cart_snapshot(db, session_id, cafe_id=cafe_id)
 
+        saved_preferences = load_preferences(chat_session)
+
         graph_input = {
             "user_query": payload.message,
             "messages": graph_messages,
@@ -106,8 +109,18 @@ async def chat(
             "cafe_info": (cafe.info if cafe else None) or {},
             "cafe_menu": cafe_menu,
             # The database wins over in-memory state, which a restart or another worker can leave behind.
-            **load_preferences(chat_session),
+            **saved_preferences,
         }
+        if not graph_state.values.get("last_suggested"):
+            # The visit opens with these cards, so "the second one" can already mean one of them.
+            graph_input["last_suggested"] = [
+                {"id": item["id"], "name": item["name"]}
+                for item in todays_specials(
+                    db, cafe_id,
+                    saved_preferences.get("dietary_preference", "no_preference"),
+                    saved_preferences.get("allergens"),
+                )
+            ]
 
         try:
             result = await graph.ainvoke(graph_input, config=config)
@@ -127,15 +140,7 @@ async def chat(
         save_chat_message(db=db, session_id=session_id, role="assistant", content=response_text)
 
         suggestions = [
-            ChatSuggestion(
-                item_id=item["id"],
-                name=item["name"],
-                price=item["price"],
-                diet_label=item.get("diet_label"),
-                allergens=item.get("allergens"),
-                image_url=item.get("image_url"),
-                description=item.get("description"),
-            )
+            ChatSuggestion.from_item(item)
             for item in result.get("retrieved_items") or []
             if "id" in item and "name" in item
         ]

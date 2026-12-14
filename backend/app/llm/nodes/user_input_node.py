@@ -3,6 +3,7 @@ import re
 import logging
 from typing import Any, Callable
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
 from app.core.dietary import (
     ALLERGY_QUESTION_OPTIONS,
     DIETARY_QUESTION_OPTIONS,
@@ -15,6 +16,7 @@ from app.llm.models import ChatReply, UserInputAnalysis
 from app.llm.nodes.memory import cart_note, price_ceiling, recent_history, suggestions_note
 from app.llm.state import AgentState
 from app.llm.prompts import USER_INPUT_PROMPT, build_response_system_prompt
+from app.services.specials_service import todays_specials
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +38,9 @@ def allergy_question() -> dict:
     return option_group("allergens", "multi_select", ALLERGY_QUESTION_OPTIONS)
 
 
-def apply_preferences(state: AgentState, dietary: Any = None, allergens: Any = None) -> dict[str, Any]:
+def apply_preferences(
+    state: AgentState, dietary: Any = None, allergens: Any = None, replace_allergens: bool = False
+) -> dict[str, Any]:
     """Merge newly stated preferences into state. None means "not mentioned", so earlier answers are kept."""
     updates: dict[str, Any] = {}
 
@@ -48,8 +52,10 @@ def apply_preferences(state: AgentState, dietary: Any = None, allergens: Any = N
     if allergens is not None:
         values = [allergens] if isinstance(allergens, str) else list(allergens)
         named = canonical_allergens(v for v in values if str(v).strip().casefold() not in NO_ALLERGY_ANSWERS)
-        # An explicit "none" clears earlier allergens; named ones add to them.
-        updates["allergens"] = sorted(set(state.get("allergens", [])) | named) if named else []
+        # An explicit "none" clears earlier allergens; typed ones add to them. The chips show the
+        # saved ones already selected, so a tapped answer is the complete list.
+        earlier = set() if replace_allergens else set(state.get("allergens", []))
+        updates["allergens"] = sorted(earlier | named) if named else []
         updates["allergens_asked"] = True
 
     return updates
@@ -102,11 +108,13 @@ def build_user_input_node(llm):
 
     def process_user_input(state: AgentState) -> dict[str, Any]:
         # Per-turn outputs start empty so earlier suggestions or option buttons are not re-sent.
-        updates: dict[str, Any] = {"retrieved_items": [], "options": None}
+        updates: dict[str, Any] = {
+            "retrieved_items": [], "options": None, "pending_query": "", "added_dishes": [],
+        }
 
         # Button answers are explicit, so they are applied first and win over the text this turn.
         chosen = state.get("selected_options") or {}
-        updates.update(apply_preferences(state, chosen.get("dietary"), chosen.get("allergens")))
+        updates.update(apply_preferences(state, chosen.get("dietary"), chosen.get("allergens"), replace_allergens=True))
 
         user_query = state.get("user_query", "").strip()
         if not user_query:
@@ -154,6 +162,14 @@ def build_user_input_node(llm):
             "asked_dishes": result.asked_dishes,
             "asked_allergens": result.asked_allergens,
         })
+
+        # The customer was asked about diet before seeing any dish: now run the search they wanted.
+        pending = state.get("pending_query")
+        if pending:
+            if updates["allergies_unnamed"]:
+                updates["pending_query"] = pending
+            elif chosen.get("dietary") is not None or result.intent in ("preference_only", "unclear"):
+                updates.update({"intent": "recommendation", "search_query": pending})
         return updates
 
     return process_user_input
@@ -178,9 +194,23 @@ def ask_allergens(state: AgentState) -> dict[str, Any]:
 # Menu retrieval node
 # --------------------------------------------------
 
+# "What are today's specials?", but not "a special request"
+SPECIALS_REQUEST = re.compile(r"\bspecials\b|\btoday'?s\s+special\b|\bspecial\s+today\b", re.I)
+
+
 def build_retrieval_node(retrieval_fn: Callable[..., list[dict]]):
 
-    def retrieve_menu(state: AgentState) -> dict[str, Any]:
+    def retrieve_menu(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
+        # A search would return any dishes; the specials are the ones shown when the chat opened.
+        if SPECIALS_REQUEST.search(state.get("user_query", "")):
+            items = todays_specials(
+                config["configurable"]["db"],
+                state.get("cafe_id", ""),
+                state.get("dietary_preference", "no_preference"),
+                state.get("allergens", []),
+            )
+            return {"retrieved_items": items, "price_limited": False, "showing_specials": True}
+
         ceiling = price_ceiling(state) if state.get("wants_cheaper") else None
         limits = {} if ceiling is None else {"max_price": ceiling}
 
@@ -193,7 +223,7 @@ def build_retrieval_node(retrieval_fn: Callable[..., list[dict]]):
         )
 
         # last_suggested is set by the response node, once it knows which cards are shown.
-        return {"retrieved_items": items, "price_limited": ceiling is not None}
+        return {"retrieved_items": items, "price_limited": ceiling is not None, "showing_specials": False}
 
     return retrieve_menu
 
@@ -236,25 +266,41 @@ def build_response_generation_node(llm):
         dietary_preference = state.get("dietary_preference", "no_preference")
         allergens = state.get("allergens", [])
 
-        # Ask about diet only when candidates really differ, and never twice.
+        specials = searched and bool(state.get("showing_specials"))
+
+        # Ask about diet before showing dishes, only when candidates really differ, and never twice.
         candidate_diets = {
             item.get("diet_label")
             for item in retrieved
             if item.get("diet_label") in ("veg", "non_veg", "egg")
         }
-        ask_dietary = dietary_preference == "no_preference" and not dietary_asked and len(candidate_diets) > 1
+        ask_dietary = (
+            intent == "recommendation"
+            and not state.get("wants_cheaper")
+            and not specials
+            and dietary_preference == "no_preference"
+            and not dietary_asked
+            and len(candidate_diets) > 1
+        )
 
         price_note = (
             "\n\nThe system has checked that these items cost less than what the customer was comparing with."
             if cheaper_search else ""
         )
 
+        if specials:
+            price_note = "\n\nThese items are today's specials."
+
         jit_instruction = ""
         if ask_dietary:
             dietary_asked = True
+            # The dishes are held back until the answer, so the reply must not name any.
+            retrieved = []
+            menu_context = "(There are matching dishes. They will be shown once the customer answers.)"
             jit_instruction = (
-                "\n\nInstruction: Candidate dishes exist in multiple dietary variants (both veg and non-veg). "
-                "Warmly ask whether they prefer veg, non-veg, or egg."
+                "\n\nInstruction: Do not name any dish yet and do not say whether dishes match. "
+                "In one short sentence, warmly ask whether they prefer veg, non-veg or egg "
+                "so you can show them the right dishes."
             )
             options = option_group("dietary", "single_select", DIETARY_QUESTION_OPTIONS)
 
@@ -293,8 +339,11 @@ def build_response_generation_node(llm):
             "response": response_text,
             "dietary_asked": dietary_asked,
             "options": options,
+            "pending_query": (state.get("search_query") or user_query) if ask_dietary else "",
         }
-        shown = cards_to_show(intent, bool(state.get("wants_cheaper")), retrieved, response_text)
+        shown = retrieved if specials else cards_to_show(
+            intent, bool(state.get("wants_cheaper")), retrieved, response_text
+        )
         updates["retrieved_items"] = shown
         # Numbered as on screen, so "the second one" means the second card. No cards keeps the earlier list.
         if shown:
@@ -322,8 +371,16 @@ def add_follow_ups(state: AgentState) -> dict[str, Any]:
     cart_lines = state.get("cart_lines") or []
     updates: dict[str, Any] = {}
 
-    # Ask about allergies once, after the first item lands in the cart, unless another question is pending.
-    if options is None and cart_lines and not state.get("allergens_asked", False):
+    # Every added dish comes with its listed allergens and the allergy options, as it does for a card add.
+    added = state.get("added_dishes") or []
+    listed = {item["name"]: item.get("allergens") for item in state.get("cafe_menu") or []}
+    for name in added:
+        allergens = ", ".join(listed.get(name) or [])
+        text += (
+            f"\n\nAllergens listed in the menu for {name}: {allergens}." if allergens
+            else f"\n\nNo allergens are listed in the menu for {name}, so please check with our staff."
+        )
+    if added and options is None:
         options = allergy_question()
         updates["allergens_asked"] = True
 

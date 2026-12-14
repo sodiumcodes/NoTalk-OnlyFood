@@ -48,6 +48,7 @@ export const createSession = (cafeId) =>
   request("/sessions", { method: "POST", body: JSON.stringify({ cafe_id: cafeId }) });
 export const getSessionStatus = (sessionId) => request(`/sessions/${sessionId}`);
 export const closeSession = (sessionId) => request(`/sessions/${sessionId}/close`, { method: "POST" });
+export const getSpecials = (sessionId) => request(`/sessions/${sessionId}/specials`);
 export const getSessionMessages = (sessionId) => request(`/sessions/${sessionId}/messages`);
 
 // Chat endpoint returning assistant message, suggestions, and cart snapshot (30s timeout for multi-step LLM + embedding)

@@ -142,5 +142,5 @@ def test_unavailable_dish_gets_no_details():
 
 def test_a_detail_question_about_nothing_on_the_menu_uses_the_normal_flow():
     bot = _Bot()
-    assert bot.ask("tell me about your specials", asks_details=True, asked_dishes=["specials"]) == "Happy to help!"
+    assert bot.ask("tell me about your sushi", asks_details=True, asked_dishes=["sushi"]) == "Happy to help!"
     assert bot.retrievals == 1

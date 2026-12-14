@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { getCart, addToCart, updateCartItem, removeCartItem } from "../lib/api";
 
 // Manages cart state with backend price calculations and optimistic concurrency checks
@@ -9,13 +9,16 @@ export function useCart(sessionId) {
   const [loading, setLoading] = useState(false);
   const [staleNotice, setStaleNotice] = useState(null);
   const [cartError, setCartError] = useState(null);
+  // A reply that arrives after a cafe switch belongs to the other cafe's cart
+  const sessionRef = useRef(sessionId);
+  sessionRef.current = sessionId;
 
   // Load current cart from backend
   const refreshCart = useCallback(async () => {
     if (!sessionId) return;
     try {
       const data = await getCart(sessionId);
-      setCart(data);
+      if (sessionRef.current === sessionId) setCart(data);
     } catch (err) {
       console.error("Cart fetch error:", err);
     }
@@ -35,9 +38,10 @@ export function useCart(sessionId) {
     setCartError(null);
     try {
       const updated = await actionFn();
-      setCart(updated);
+      if (sessionRef.current === sessionId) setCart(updated);
       return { ok: true, reason: null };
     } catch (err) {
+      if (sessionRef.current !== sessionId) return { ok: false, reason: null };
       if (err.status === 409 && err.detail && typeof err.detail === "object") {
         setCart(err.detail);
         const reason = "Cart was updated in another tab. We refreshed your cart.";

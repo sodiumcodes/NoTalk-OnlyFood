@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     # Retrieval configuration
     RETRIEVAL_TOP_K: int = 5
 
+    # Today's specials: how many dishes, and whose midnight starts a new day
+    SPECIALS_COUNT: int = 4
+    CAFE_TIMEZONE: str = "Asia/Kolkata"
+
     # Embedding configuration
     EMBEDDING_PROVIDER: str 
     EMBEDDING_MODEL: str 

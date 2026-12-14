@@ -13,7 +13,7 @@ from app.api.v1.router import session_router as router
 from app.core.rate_limit import session_limiter
 from app.database.connection import get_db
 from app.errors.session_error import SessionClosedError, SessionCompletedError, SessionExpiredError
-from app.schemas.chat_schema import ChatHistoryResponse, ChatMessageResponse, SavedPreferences
+from app.schemas.chat_schema import ChatHistoryResponse, ChatMessageResponse, ChatSuggestion, SavedPreferences
 from app.schemas.session_schema import SessionCreateRequest, SessionCreateResponse, SessionStatusResponse
 from app.services.chat_service import get_chat_history
 from app.services.session_service import (
@@ -23,6 +23,7 @@ from app.services.session_service import (
     get_chat_session,
     validate_session_active,
 )
+from app.services.specials_service import todays_specials
 
 
 @router.post(
@@ -78,6 +79,23 @@ def get_session(
             session_id=session_id,
             status="closed",
         )
+
+
+@router.get(
+    "/{session_id}/specials",
+    response_model=list[ChatSuggestion],
+)
+def get_specials(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+) -> list[ChatSuggestion]:
+    """Today's specials of the session's cafe, within the customer's saved diet and allergies."""
+    chat_session = validate_session_active(db=db, session_id=session_id, slide_activity=False)
+    saved = load_preferences(chat_session)
+    items = todays_specials(
+        db, chat_session.cafe_id, saved.get("dietary_preference", "no_preference"), saved.get("allergens")
+    )
+    return [ChatSuggestion.from_item(item) for item in items]
 
 
 @router.post(

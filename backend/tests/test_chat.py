@@ -348,14 +348,23 @@ async def test_two_turn_recommendation_then_greeting_clears_suggestions_and_opti
     fake_db = MagicMock()
     fake_db.get.return_value = SimpleNamespace(name="Test Cafe", tagline="Cafe", cuisine="Global", info=None)
 
-    # Turn 1: recommendation returns suggestions and dietary JIT options.
+    # Turn 1: the dishes differ in diet, so the question comes first and no dish is shown yet.
     res1 = await chat_endpoint.chat(
         payload=ChatRequest(session_id=session_id, message="show me food"),
         request=fake_request,
         db=fake_db,
     )
-    assert len(res1.suggestions) == 2
-    assert res1.options is not None
+    assert res1.suggestions == []
+    assert res1.options.key == "dietary"
+
+    # The answer brings the dishes that were asked for.
+    answered = await chat_endpoint.chat(
+        payload=ChatRequest(session_id=session_id, message="No Preference",
+                            selected_options={"dietary": "no_preference"}),
+        request=fake_request,
+        db=fake_db,
+    )
+    assert len(answered.suggestions) == 2 and answered.options is None
 
     # Turn 2: greeting must return empty suggestions and no options.
     res2 = await chat_endpoint.chat(

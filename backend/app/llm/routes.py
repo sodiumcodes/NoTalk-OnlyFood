@@ -26,7 +26,7 @@ def route_after_user_input(state: AgentState) -> str:
     if intent in ("greeting", "general_question", "preference_only", "unclear"):
         return "respond"
 
-    # Menu-related requests route directly to retrieval (never block recommendations).
+    # Menu-related requests route directly to retrieval (the response node asks about diet first if the dishes differ).
     if intent in ("recommendation", "menu_question"):
         return "retrieve"
 

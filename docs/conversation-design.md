@@ -20,19 +20,23 @@ Off-topic, injection and profane messages never reach the model: the input guard
 
 There are no explicit stages. Each message is routed on its own (see `architecture.md` §3):
 
-- cart request → `cart`; a question about a named dish or the cafe → `dish_info`; allergies mentioned but not named → `ask_allergens`; recommendation, menu question or "something cheaper" → `retrieval` → `response`; greeting, general question or preference → `response`; unclear → `clarification`.
-- Every path ends in `follow_up`, which adds the allergy question and cart allergy warnings.
+- cart request → `cart`; a question about a named dish or the cafe → `dish_info`; allergies mentioned but not named → `ask_allergens`; recommendation, menu question or "something cheaper" → `retrieval` → `response`; greeting, general question, preference or unclear → `response`.
+- Every path ends in `follow_up`, which adds the allergens and allergy options of a dish just added, and cart allergy warnings.
 - The cart lives in the `carts` table, not in graph state. UI quantity steppers and special-request fields call `PATCH /api/v1/cart/{session_id}` directly, without the LLM.
 - Cart mutations include the version last read by the client. A stale update receives `409`; the UI reloads the latest cart.
 - Order type and table number or contact are collected by the UI form at checkout and sent with the order request; the bot does not ask for them.
 
+### Opening
+- The chat opens with a welcome message and "Select which cafe you are in", with the cafes as buttons. A QR link to a cafe skips the choice.
+- Next come today's specials as dish cards, then the starter questions. The opening is drawn by the UI and is not saved in the history; the bot knows the specials, so "add the second one" works.
+
 ### Diet and allergy questions
 - Preferences are `dietary_preference` (`veg`, `egg`, `non_veg`, `no_preference`), `allergens` (canonical names such as `milk`, `tree nuts`, `peanuts`) and the flags `dietary_asked` and `allergens_asked`. They are saved in `sessions.preferences` after every turn.
-- The diet question is asked once, just in time: the first time suggested dishes include more than one diet type and no diet is known, as single-select chips. It is never asked on a greeting.
-- The allergy question is asked once, when the cart first has items and no allergy answer is known, as multi-select chips (including "None").
+- The diet question is asked once, before any dish is shown: the first time a recommendation finds dishes of more than one diet type and no diet is known, as single-select chips. The answer then brings the dishes first asked for. It is never asked on a greeting, or when all the matches are of one type.
+- Every dish added, from its card or by chat, is followed by its listed allergens and the allergy options as multi-select chips (including "None"). Allergies already saved are selected, so a confirmed answer is the complete list.
 - A customer who says they have allergies without naming them is asked which ones (chips) before any search or cart change in that message.
 - A tapped chip wins over what the model reads from the same message.
-- Adding a dish from its card goes straight to the cart endpoint. The UI shows the dish's listed allergens and warns if they match a saved allergy, but does not ask the allergy question itself: the bot asks it, once and with the full list, on the next chat message.
+- Adding a dish from its card goes straight to the cart endpoint; the UI shows the allergens, a warning if one matches a saved allergy, and the allergy options.
 - Each chat response returns the saved preferences, and the UI's active filters show them, so an allergy typed in chat appears there too. Declared allergens are excluded from search by the `allergens` column and by whole words in the description.
 
 ### Conversation memory
