@@ -1,0 +1,232 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>UI Kit — Reusable Components — Cafe Assistant</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cream': '#FAF6F0',
+        'surface': '#FFFFFF',
+        'on-surface': '#2B1D14',
+        'surface-warm': '#F5EFE6',
+        'surface-elevated': '#FFFFFF',
+        'espresso': '#2B1D14',
+        'taupe': '#8A7A6B',
+        'taupe-accessible': '#6A5C4E',
+        'border-subtle': '#EADFD2',
+        'terracotta': '#C8663A',
+        'terracotta-hover': '#B05729',
+        'terracotta-tint': '#FFEDE7',
+        'on-terracotta-tint': '#591D00',
+        'sage': '#5E8C61',
+        'sage-hover': '#4C754F',
+        'sage-tint': '#E8F3E9',
+        'on-sage-tint': '#0A3816',
+        'amber': '#E7A33B',
+        'amber-tint': '#FFF4E0',
+        'on-amber-tint': '#452B00',
+        'brick-red': '#C0392B',
+        'brick-red-hover': '#A22D21',
+        'brick-red-tint': '#FDEDEB',
+        'on-brick-red-tint': '#690001',
+        'primary': '#9B441B',
+        'on-primary': '#FFFFFF',
+        'secondary': '#3C6840',
+        'on-secondary': '#FFFFFF',
+        'error': '#B02D21',
+        'on-error': '#FFFFFF',
+        'scrim': '#2B1D14',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-cream text-espresso font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] max-w-[1200px] mx-auto px-xl py-2xl flex flex-col gap-2xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <header class="flex flex-col gap-xs border-b border-border-subtle pb-lg">
+      <div class="flex items-center gap-sm">
+        <div class="w-10 h-10 rounded-xl bg-terracotta-tint flex items-center justify-center">
+          <i data-lucide="coffee" class="w-5 h-5 text-terracotta"></i>
+        </div>
+        <h1 class="font-display text-display-lg text-espresso">Cafe Assistant — UI Kit</h1>
+      </div>
+      <p class="font-body text-body-md text-taupe-accessible">Complete reusable component library built on an 8px grid with WCAG AA contrast and 44px+ touch targets.</p>
+    </header>
+
+    <!-- 1. Buttons -->
+    <section class="bg-surface rounded-xl border border-border-subtle p-xl shadow-sm flex flex-col gap-lg">
+      <h2 class="font-headline text-headline-md text-espresso">1. Buttons (Primary, Secondary, Ghost, Destructive, Success; S/M/L; Disabled &amp; Loading)</h2>
+      <div class="flex flex-wrap items-center gap-md">
+        <button type="button" class="min-h-[36px] px-md rounded-md bg-primary text-on-primary font-label text-label-sm cursor-pointer">Primary S</button>
+        <button type="button" class="min-h-[44px] px-lg rounded-md bg-primary text-on-primary hover:bg-terracotta-hover font-label text-label-md cursor-pointer">Primary M</button>
+        <button type="button" class="min-h-[48px] px-xl rounded-md bg-primary text-on-primary hover:bg-terracotta-hover font-label text-label-lg cursor-pointer">Primary L</button>
+        <button type="button" class="min-h-[44px] px-lg rounded-md bg-surface border border-border-subtle text-espresso hover:bg-surface-warm font-label text-label-lg cursor-pointer">Secondary</button>
+        <button type="button" class="min-h-[44px] px-md rounded-md text-taupe-accessible hover:bg-surface-warm font-label text-label-lg cursor-pointer">Ghost</button>
+        <button type="button" class="min-h-[44px] px-lg rounded-md bg-brick-red text-on-error hover:bg-brick-red-hover font-label text-label-lg cursor-pointer">Destructive</button>
+        <button type="button" class="min-h-[44px] px-lg rounded-md bg-secondary text-on-secondary hover:bg-sage-hover font-label text-label-lg cursor-pointer">Success / Add</button>
+        <button type="button" disabled class="min-h-[44px] px-lg rounded-md bg-border-subtle text-taupe-accessible font-label text-label-lg cursor-not-allowed">Disabled</button>
+        <button type="button" disabled class="min-h-[44px] px-lg rounded-md bg-terracotta/80 text-on-primary font-label text-label-lg inline-flex items-center gap-xs cursor-not-allowed"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Loading…</span></button>
+      </div>
+    </section>
+
+    <!-- 2. Inputs, Segmented Control, Stepper, Toggle -->
+    <section class="bg-surface rounded-xl border border-border-subtle p-xl shadow-sm grid grid-cols-1 md:grid-cols-2 gap-xl">
+      <div class="flex flex-col gap-md">
+        <h2 class="font-headline text-headline-md text-espresso">2. Text Inputs (Default, Focus, Error, Disabled)</h2>
+        <input type="text" placeholder="Default input…" class="min-h-[44px] rounded-md border border-border-subtle bg-surface px-lg font-body text-body-md">
+        <input type="text" value="Focused state" class="min-h-[44px] rounded-md border-2 border-terracotta ring-2 ring-terracotta/25 bg-surface px-lg font-body text-body-md">
+        <div>
+          <input type="text" value="Invalid value" aria-invalid="true" class="min-h-[44px] w-full rounded-md border border-brick-red bg-brick-red-tint/40 px-lg font-body text-body-md">
+          <span class="font-body text-body-sm text-brick-red">Table number is required for dine-in.</span>
+        </div>
+        <input type="text" placeholder="Session completed." disabled class="min-h-[44px] rounded-md border border-border-subtle bg-surface-warm px-lg font-body text-body-md cursor-not-allowed">
+      </div>
+
+      <div class="flex flex-col gap-lg">
+        <h2 class="font-headline text-headline-md text-espresso">3. Controls, Stepper, Toggle &amp; Badges</h2>
+        <div class="grid grid-cols-2 bg-surface-warm p-xs rounded-md border border-border-subtle max-w-xs">
+          <button type="button" class="min-h-10 rounded-sm bg-surface text-espresso shadow-sm font-label text-label-md">Dine-In</button>
+          <button type="button" class="min-h-10 rounded-sm text-taupe-accessible font-label text-label-md">Takeaway</button>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-lg">
+          <!-- Quantity Stepper -->
+          <div class="inline-flex items-center rounded-full border border-border-subtle bg-surface-warm p-1">
+            <button type="button" aria-label="Decrease" class="w-8 h-8 rounded-full hover:bg-surface inline-flex items-center justify-center"><i data-lucide="minus" class="w-4 h-4"></i></button>
+            <span class="w-8 text-center font-label text-label-md tabular-nums">2</span>
+            <button type="button" aria-label="Increase" class="w-8 h-8 rounded-full hover:bg-surface inline-flex items-center justify-center"><i data-lucide="plus" class="w-4 h-4"></i></button>
+          </div>
+
+          <!-- Toggle Switch -->
+          <div class="inline-flex items-center gap-sm">
+            <span class="w-12 h-7 rounded-full bg-sage p-1 flex items-center justify-end"><span class="w-5 h-5 rounded-full bg-surface shadow-sm"></span></span>
+            <span class="font-label text-label-sm text-secondary">Available</span>
+          </div>
+
+          <!-- Count Badge & Countdown Pill -->
+          <span class="px-2.5 py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm tabular-nums">3</span>
+          <span class="px-md py-xs rounded-full bg-brick-red-tint text-brick-red font-mono text-mono-md tabular-nums">01:42</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Chips & Status / Diet Badges -->
+    <section class="bg-surface rounded-xl border border-border-subtle p-xl shadow-sm flex flex-col gap-md">
+      <h2 class="font-headline text-headline-md text-espresso">4. Chips &amp; Badges</h2>
+      <div class="flex flex-wrap items-center gap-sm">
+        <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-terracotta-tint text-on-terracotta-tint font-label text-label-sm">Vegetarian ✕</span>
+        <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm">No Nuts ✕</span>
+        <span class="px-md py-xs rounded-full bg-surface border border-border-subtle font-label text-label-sm">Option Unselected</span>
+        <span class="px-md py-xs rounded-full bg-primary text-on-primary font-label text-label-sm">Option Selected</span>
+        <span class="px-md py-xs rounded-full bg-sage-tint text-on-sage-tint font-label text-label-sm">VEG</span>
+        <span class="px-md py-xs rounded-full bg-brick-red-tint text-on-brick-red-tint font-label text-label-sm">NON-VEG</span>
+        <span class="px-md py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm">EGG</span>
+        <span class="px-md py-xs rounded-full bg-terracotta-tint text-on-terracotta-tint font-label text-label-sm">Placed</span>
+        <span class="px-md py-xs rounded-full bg-amber-tint text-on-amber-tint font-label text-label-sm">Preparing</span>
+        <span class="px-md py-xs rounded-full bg-sage-tint text-on-sage-tint font-label text-label-sm">Ready</span>
+      </div>
+    </section>
+
+    <!-- 4. Chat Bubbles, Typing Indicator, Banners & Toast -->
+    <section class="bg-surface rounded-xl border border-border-subtle p-xl shadow-sm grid grid-cols-1 md:grid-cols-2 gap-xl">
+      <div class="flex flex-col gap-md">
+        <h2 class="font-headline text-headline-md text-espresso">5. Chat Bubbles, Avatar &amp; Typing Indicator</h2>
+        <div class="self-end bg-primary text-on-primary rounded-xl rounded-br-sm px-lg py-md max-w-xs font-body text-body-md">User message bubble</div>
+        <div class="flex items-end gap-sm">
+          <div class="w-8 h-8 rounded-full bg-espresso text-on-primary flex items-center justify-center shrink-0"><i data-lucide="bot" class="w-4 h-4"></i></div>
+          <div class="bg-cream border border-border-subtle rounded-xl rounded-bl-sm px-lg py-md font-body text-body-md">Assistant message bubble</div>
+        </div>
+        <div class="flex items-center gap-sm">
+          <div class="bg-cream border border-border-subtle rounded-xl px-lg py-md inline-flex gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-taupe animate-bounce"></span>
+            <span class="w-2 h-2 rounded-full bg-taupe animate-bounce" style="animation-delay:0.15s"></span>
+            <span class="w-2 h-2 rounded-full bg-taupe animate-bounce" style="animation-delay:0.3s"></span>
+          </div>
+          <span class="font-body text-body-sm text-taupe-accessible">Typing indicator</span>
+        </div>
+        <div class="bg-surface-warm border border-border-subtle rounded-lg p-md text-center font-body text-body-sm text-taupe-accessible">System / Timeout message</div>
+      </div>
+
+      <div class="flex flex-col gap-md">
+        <h2 class="font-headline text-headline-md text-espresso">6. Alerts, Toasts &amp; Loaders</h2>
+        <div class="rounded-lg bg-amber-tint border border-amber/40 p-md font-body text-body-sm text-on-amber-tint">Warning: Cart updated in another tab.</div>
+        <div class="rounded-lg bg-brick-red-tint border border-brick-red/30 p-md font-body text-body-sm text-on-brick-red-tint">Error: Unable to connect to server.</div>
+        <div class="rounded-lg bg-sage-tint border border-sage/30 p-md font-body text-body-sm text-on-sage-tint">Success: Order #1042 confirmed!</div>
+        <div class="rounded-full bg-espresso text-on-primary px-lg py-sm inline-flex items-center gap-sm self-start shadow-md">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-sage"></i>
+          <span class="font-label text-label-sm">Toast: Added Classic Masala Dosa</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+
+</body></html>

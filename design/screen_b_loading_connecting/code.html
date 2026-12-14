@@ -1,0 +1,181 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Loading &amp; Connecting — Cafe Assistant</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cream': '#FAF6F0',
+        'surface': '#FFFFFF',
+        'on-surface': '#2B1D14',
+        'surface-warm': '#F5EFE6',
+        'surface-elevated': '#FFFFFF',
+        'espresso': '#2B1D14',
+        'taupe': '#8A7A6B',
+        'taupe-accessible': '#6A5C4E',
+        'border-subtle': '#EADFD2',
+        'terracotta': '#C8663A',
+        'terracotta-hover': '#B05729',
+        'terracotta-tint': '#FFEDE7',
+        'on-terracotta-tint': '#591D00',
+        'sage': '#5E8C61',
+        'sage-hover': '#4C754F',
+        'sage-tint': '#E8F3E9',
+        'on-sage-tint': '#0A3816',
+        'amber': '#E7A33B',
+        'amber-tint': '#FFF4E0',
+        'on-amber-tint': '#452B00',
+        'brick-red': '#C0392B',
+        'brick-red-hover': '#A22D21',
+        'brick-red-tint': '#FDEDEB',
+        'on-brick-red-tint': '#690001',
+        'primary': '#9B441B',
+        'on-primary': '#FFFFFF',
+        'secondary': '#3C6840',
+        'on-secondary': '#FFFFFF',
+        'error': '#B02D21',
+        'on-error': '#FFFFFF',
+        'scrim': '#2B1D14',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+  <style>
+    @keyframes steamRise {
+      0%, 100% { transform: translateY(0px); opacity: 0.35; }
+      50% { transform: translateY(-6px); opacity: 1; }
+    }
+    .steam-line-1 { animation: steamRise 1.6s ease-in-out infinite; }
+    .steam-line-2 { animation: steamRise 1.6s ease-in-out 0.3s infinite; }
+    .steam-line-3 { animation: steamRise 1.6s ease-in-out 0.6s infinite; }
+  </style>
+</head>
+<body class="bg-cream text-espresso font-body min-h-[884px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="min-h-[884px] max-w-[390px] mx-auto px-lg py-xl flex flex-col gap-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-sm">
+        <div class="w-9 h-9 rounded-lg bg-terracotta-tint flex items-center justify-center">
+          <i data-lucide="coffee" class="w-5 h-5 text-terracotta" aria-hidden="true"></i>
+        </div>
+        <span data-design-text-token="title-md" class="font-headline text-title-md text-espresso">Cafe Assistant</span>
+      </div>
+      <span data-design-text-token="label-sm" class="font-label text-label-sm px-md py-xs rounded-full bg-surface-warm text-taupe-accessible border border-border-subtle">3 states</span>
+    </header>
+
+    <main class="flex flex-col gap-lg flex-1 justify-center">
+      <!-- State 1: Loading cafes -->
+      <section class="bg-surface rounded-xl border border-border-subtle p-xl shadow-sm flex flex-col items-center text-center gap-md">
+        <div class="relative w-16 h-16 rounded-2xl bg-terracotta-tint flex flex-col items-center justify-center">
+          <div class="flex gap-1 mb-0.5" aria-hidden="true">
+            <span class="w-0.5 h-2.5 rounded-full bg-terracotta steam-line-1"></span>
+            <span class="w-0.5 h-3 rounded-full bg-terracotta steam-line-2"></span>
+            <span class="w-0.5 h-2.5 rounded-full bg-terracotta steam-line-3"></span>
+          </div>
+          <i data-lucide="cup-soda" class="w-7 h-7 text-terracotta" aria-hidden="true"></i>
+        </div>
+        <div class="flex flex-col gap-xs">
+          <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-espresso">Loading cafes…</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible">Brewing the latest menu &amp; availability</p>
+        </div>
+      </section>
+
+      <!-- State 2: Starting ordering session -->
+      <section class="bg-surface rounded-xl border border-border-subtle p-xl shadow-sm flex flex-col items-center text-center gap-md">
+        <div class="w-14 h-14 rounded-full bg-surface-warm border border-border-subtle flex items-center justify-center">
+          <i data-lucide="loader-2" class="w-7 h-7 text-terracotta animate-spin" aria-hidden="true"></i>
+        </div>
+        <div class="flex flex-col gap-xs">
+          <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-espresso">Starting ordering session…</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible">Connecting to cafe server</p>
+        </div>
+      </section>
+
+      <!-- State 3: Unable to Connect Error -->
+      <section class="bg-surface rounded-xl border border-brick-red/30 p-xl shadow-sm flex flex-col items-center text-center gap-lg">
+        <div class="w-14 h-14 rounded-full bg-brick-red-tint flex items-center justify-center">
+          <i data-lucide="wifi-off" class="w-7 h-7 text-brick-red" aria-hidden="true"></i>
+        </div>
+        <div class="flex flex-col gap-xs">
+          <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-espresso">Unable to Connect</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible text-pretty">
+            We couldn&#39;t reach the cafe server right now. Check your internet connection or tap below to try again.
+          </p>
+        </div>
+        <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="min-h-[44px] w-full px-xl py-md rounded-md bg-primary text-on-primary hover:bg-terracotta-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 transition-colors duration-state-change inline-flex items-center justify-center gap-sm shadow-sm cursor-pointer">
+          <i data-lucide="refresh-cw" class="w-4 h-4" aria-hidden="true"></i>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Retry Connection</span>
+        </button>
+      </section>
+    </main>
+
+  </div>
+
+
+</body></html>

@@ -1,0 +1,331 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roast &amp; Co. — Cafe Assistant (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cream': '#FAF6F0',
+        'surface': '#FFFFFF',
+        'on-surface': '#2B1D14',
+        'surface-warm': '#F5EFE6',
+        'surface-elevated': '#FFFFFF',
+        'espresso': '#2B1D14',
+        'taupe': '#8A7A6B',
+        'taupe-accessible': '#6A5C4E',
+        'border-subtle': '#EADFD2',
+        'terracotta': '#C8663A',
+        'terracotta-hover': '#B05729',
+        'terracotta-tint': '#FFEDE7',
+        'on-terracotta-tint': '#591D00',
+        'sage': '#5E8C61',
+        'sage-hover': '#4C754F',
+        'sage-tint': '#E8F3E9',
+        'on-sage-tint': '#0A3816',
+        'amber': '#E7A33B',
+        'amber-tint': '#FFF4E0',
+        'on-amber-tint': '#452B00',
+        'brick-red': '#C0392B',
+        'brick-red-hover': '#A22D21',
+        'brick-red-tint': '#FDEDEB',
+        'on-brick-red-tint': '#690001',
+        'primary': '#9B441B',
+        'on-primary': '#FFFFFF',
+        'secondary': '#3C6840',
+        'on-secondary': '#FFFFFF',
+        'error': '#B02D21',
+        'on-error': '#FFFFFF',
+        'scrim': '#2B1D14',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-cream text-espresso font-body min-h-[884px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-cream flex flex-col relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Sticky Frosted Header -->
+    <header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-border-subtle px-lg py-md flex items-center justify-between gap-sm">
+      <div class="relative min-w-0 flex-1">
+        <button type="button" onclick="toggleCafeMenu()" class="flex items-center gap-xs text-left min-h-[44px] group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta rounded-md">
+          <div class="min-w-0">
+            <div class="flex items-center gap-xs">
+              <span data-design-text-token="title-md" class="font-headline text-title-md text-espresso truncate">Roast &amp; Co. Indiranagar</span>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-taupe-accessible shrink-0" aria-hidden="true"></i>
+            </div>
+            <p id="header-tagline" data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible truncate">Filter coffee &amp; crisp dosas</p>
+          </div>
+        </button>
+
+        <!-- Cafe Switcher Dropdown Menu -->
+        <div id="cafe-menu" class="hidden absolute left-0 top-full mt-xs w-64 bg-surface rounded-xl border border-border-subtle shadow-lg p-xs z-40">
+          <button type="button" onclick="switchCafe(&#39;Roast &amp; Co. Indiranagar&#39;, &#39;Filter coffee &amp; crisp dosas&#39;)" class="w-full text-left px-md py-sm rounded-md bg-terracotta-tint/50 text-espresso font-label text-label-md flex items-center justify-between cursor-pointer">
+            <span>Roast &amp; Co. Indiranagar</span>
+            <i data-lucide="check" class="w-4 h-4 text-terracotta" aria-hidden="true"></i>
+          </button>
+          <button type="button" onclick="switchCafe(&#39;Third Wave Koramangala&#39;, &#39;Single-origin pour-overs&#39;)" class="w-full text-left px-md py-sm rounded-md hover:bg-surface-warm text-espresso font-label text-label-md cursor-pointer">
+            <span>Third Wave Koramangala</span>
+          </button>
+          <button type="button" onclick="switchCafe(&#39;Pasta Street Bandra&#39;, &#39;Hand-rolled pastas &amp; tiramisu&#39;)" class="w-full text-left px-md py-sm rounded-md hover:bg-surface-warm text-espresso font-label text-label-md cursor-pointer">
+            <span>Pasta Street Bandra</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-sm shrink-0">
+        <!-- My Orders Pill -->
+        <button type="button" class="min-h-[44px] px-md py-xs rounded-full bg-surface-warm border border-border-subtle hover:bg-border-subtle/50 text-espresso inline-flex items-center gap-xs cursor-pointer transition-colors duration-state-change">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">My Orders</span>
+          <span class="px-1.5 py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm tabular-nums">2</span>
+        </button>
+
+        <!-- Cart Button (Mobile Only) -->
+        <button type="button" aria-label="Open cart with 3 items" class="relative w-[44px] h-[44px] rounded-full bg-espresso text-on-primary inline-flex items-center justify-center shadow-sm cursor-pointer hover:opacity-90 transition-opacity duration-state-change">
+          <i data-lucide="shopping-bag" class="w-5 h-5" aria-hidden="true"></i>
+          <span class="absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center tabular-nums border-2 border-cream">3</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Chat Area -->
+    <main class="flex-1 px-lg py-lg flex flex-col gap-lg pb-3xl">
+
+      <!-- Welcome Empty State Card -->
+      <section class="bg-surface rounded-xl border border-border-subtle p-lg shadow-sm flex flex-col gap-md">
+        <div class="flex items-center gap-sm">
+          <div class="w-10 h-10 rounded-full bg-terracotta-tint flex items-center justify-center shrink-0">
+            <i data-lucide="sparkles" class="w-5 h-5 text-terracotta" aria-hidden="true"></i>
+          </div>
+          <div>
+            <h1 data-design-text-token="title-md" class="font-headline text-title-md text-espresso">Roast &amp; Co. Indiranagar</h1>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible">Ask what you would like to eat or drink today.</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap gap-sm">
+          <button type="button" class="min-h-10 px-md py-xs rounded-full bg-surface-warm border border-border-subtle text-espresso hover:bg-terracotta-tint hover:border-terracotta/40 font-label text-label-md cursor-pointer transition-colors duration-state-change">Show vegetarian dishes</button>
+          <button type="button" class="min-h-10 px-md py-xs rounded-full bg-surface-warm border border-border-subtle text-espresso hover:bg-terracotta-tint hover:border-terracotta/40 font-label text-label-md cursor-pointer transition-colors duration-state-change">Something spicy</button>
+          <button type="button" class="min-h-10 px-md py-xs rounded-full bg-surface-warm border border-border-subtle text-espresso hover:bg-terracotta-tint hover:border-terracotta/40 font-label text-label-md cursor-pointer transition-colors duration-state-change">Recommend a drink</button>
+          <button type="button" class="min-h-10 px-md py-xs rounded-full bg-surface-warm border border-border-subtle text-espresso hover:bg-terracotta-tint hover:border-terracotta/40 font-label text-label-md cursor-pointer transition-colors duration-state-change">What&#39;s popular?</button>
+        </div>
+      </section>
+
+      <!-- Day/Time Divider -->
+      <div class="flex items-center gap-md">
+        <div class="h-px bg-border-subtle flex-1"></div>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-taupe-accessible">Today • 2:10 PM</span>
+        <div class="h-px bg-border-subtle flex-1"></div>
+      </div>
+
+      <!-- User Bubble -->
+      <div class="flex flex-col items-end gap-xs">
+        <div class="max-w-[82%] bg-primary text-on-primary rounded-xl rounded-br-sm px-lg py-md shadow-sm">
+          <p data-design-text-token="body-md" class="font-body text-body-md">Hi! Any vegetarian South Indian classics and a cold coffee?</p>
+        </div>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-taupe-accessible tabular-nums">2:10 PM</span>
+      </div>
+
+      <!-- Assistant Bubble + Suggestion Cards -->
+      <div class="flex flex-col items-start gap-md">
+        <div class="flex items-end gap-sm max-w-[92%]">
+          <div class="w-8 h-8 rounded-full bg-espresso text-on-primary flex items-center justify-center shrink-0">
+            <i data-lucide="bot" class="w-4 h-4" aria-hidden="true"></i>
+          </div>
+          <div class="bg-surface rounded-xl rounded-bl-sm border border-border-subtle px-lg py-md shadow-sm flex flex-col gap-sm">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-espresso">
+              Here are two guest favorites fresh off the tawa and our cold bar:
+            </p>
+            <div class="rounded-md bg-amber-tint border border-amber/30 px-md py-sm flex items-start gap-sm text-on-amber-tint">
+              <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm">Allergen note: Coconut chutney contains traces of tree nuts; oat milk is available for Cold Brew.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1-col Suggestion Cards Grid (Mobile) -->
+        <div class="grid grid-cols-1 gap-md w-full pl-xl">
+          <!-- Card 1 -->
+          <article class="bg-surface rounded-xl border border-border-subtle shadow-sm overflow-hidden flex flex-col">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrD4qInVw6qqGlz42Di6o-gfnnKa5BK_xNNDjBK2Vqrk0485fCx4sgfTST14iZmUlq4ZU4RP2uP55VhSt0LpT_H-U-26DTvq4but-D7J7ueLu8-4wg0qHRxhPJUpYhSJPsX2IcF3j9liPDMxMmpVNwtffYpQlm1GZuojFeEeCOfVyUXb7baHD3gbJKBBLskcD3wqQHQfa-HN_CVGoh4YlkJgdlFoy1-u9S3KQrMPlJGTfbGv9w" alt="Classic Masala Dosa with chutney and sambar" class="aspect-[16/10] w-full object-cover">
+            <div class="p-lg flex flex-col gap-sm">
+              <div class="flex items-start justify-between gap-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-espresso">Classic Masala Dosa</h3>
+                <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-sage-tint text-on-sage-tint shrink-0">
+                  <span class="w-2.5 h-2.5 rounded-sm border border-sage flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-sage"></span></span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">VEG</span>
+                </span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible line-clamp-2">Crisp golden rice crepe with spiced potato masala, coconut chutney &amp; sambar.</p>
+              <div class="flex items-center justify-between pt-xs">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-espresso tabular-nums">₹180.00</span>
+              </div>
+              <button type="button" class="min-h-[44px] w-full rounded-md bg-secondary text-on-secondary hover:bg-sage-hover font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer transition-colors duration-state-change">
+                <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
+                <span data-design-text-token="label-lg">Add to cart</span>
+              </button>
+            </div>
+          </article>
+
+          <!-- Card 2 -->
+          <article class="bg-surface rounded-xl border border-border-subtle shadow-sm overflow-hidden flex flex-col">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrA1JTtLRP4H8dbv0vBM2XbR_2fXDNWBS7JzGE-s9Ij9pPsYGmNJftjsv8Dn7POgNRwKGET5sQrZjUCe64j8gXHbHk5DBZ728LGwv0AjyCK45mcYyMzNqR5LgANw-qYwf1DMjQ63ePfj4S3Dwb4Y0j6P-dQeXTkkk6qd9M4SzIgYVvjUaPZqjjdWzldBdcYa7z8xhbpUsgzDobzODHCK1RT3m8n7p2JSekLTe3fUI600d9IVWXS5" alt="House Iced Cold Brew coffee" class="aspect-[16/10] w-full object-cover">
+            <div class="p-lg flex flex-col gap-sm">
+              <div class="flex items-start justify-between gap-sm">
+                <h3 data-design-text-token="title-md" class="font-title text-title-md text-espresso">Chikmagalur Cold Brew</h3>
+                <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-sage-tint text-on-sage-tint shrink-0">
+                  <span class="w-2.5 h-2.5 rounded-sm border border-sage flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-sage"></span></span>
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">VEG</span>
+                </span>
+              </div>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible line-clamp-2">18-hour slow-steeped Chikmagalur Arabica over ice with a velvety oat milk swirl.</p>
+              <div class="flex items-center justify-between pt-xs">
+                <span data-design-text-token="title-md" class="font-title text-title-md text-espresso tabular-nums">₹210.00</span>
+              </div>
+              <button type="button" class="min-h-[44px] w-full rounded-md bg-sage-tint text-on-sage-tint border border-sage/30 font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer">
+                <i data-lucide="check" class="w-4 h-4 text-sage" aria-hidden="true"></i>
+                <span data-design-text-token="label-lg">Added to cart</span>
+              </button>
+            </div>
+          </article>
+        </div>
+
+        <!-- Quick Reply Multi-Select Allergens -->
+        <div class="pl-xl flex flex-col gap-sm w-full">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-taupe-accessible">Any allergens to avoid?</span>
+          <div class="flex flex-wrap gap-sm">
+            <button type="button" aria-pressed="true" class="min-h-10 px-md py-xs rounded-full bg-amber-tint border border-amber text-on-amber-tint font-label text-label-md inline-flex items-center gap-xs cursor-pointer">
+              <i data-lucide="check" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span>Nuts</span>
+            </button>
+            <button type="button" aria-pressed="false" class="min-h-10 px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso font-label text-label-md cursor-pointer">Dairy</button>
+            <button type="button" aria-pressed="false" class="min-h-10 px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso font-label text-label-md cursor-pointer">Gluten</button>
+            <button type="button" aria-pressed="false" class="min-h-10 px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso font-label text-label-md cursor-pointer">Soy</button>
+            <button type="button" aria-pressed="false" class="min-h-10 px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso font-label text-label-md cursor-pointer">None</button>
+          </div>
+          <div>
+            <button type="button" class="min-h-10 px-lg py-xs rounded-md bg-espresso text-on-primary font-label text-label-md cursor-pointer">Confirm</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Typing Indicator -->
+      <div class="flex items-end gap-sm">
+        <div class="w-8 h-8 rounded-full bg-espresso text-on-primary flex items-center justify-center shrink-0">
+          <i data-lucide="bot" class="w-4 h-4" aria-hidden="true"></i>
+        </div>
+        <div class="bg-surface rounded-xl rounded-bl-sm border border-border-subtle px-lg py-md shadow-sm flex items-center gap-1.5" aria-label="Assistant is typing">
+          <span class="w-2 h-2 rounded-full bg-taupe animate-bounce"></span>
+          <span class="w-2 h-2 rounded-full bg-taupe animate-bounce" style="animation-delay: 0.15s"></span>
+          <span class="w-2 h-2 rounded-full bg-taupe animate-bounce" style="animation-delay: 0.3s"></span>
+        </div>
+      </div>
+
+      <!-- System / Timeout Message -->
+      <div class="bg-surface-warm border border-border-subtle rounded-lg px-lg py-md text-center">
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible">Your visit timed out after a period of inactivity. Please start a new order to continue!</p>
+      </div>
+    </main>
+
+    <!-- Sticky Bottom: Active Filters + Input Bar -->
+    <footer class="sticky bottom-0 z-30 bg-surface/95 backdrop-blur-md border-t border-border-subtle px-lg py-md flex flex-col gap-sm">
+      <!-- Active Filters Bar -->
+      <div class="flex items-center gap-sm overflow-x-auto pb-xs">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-taupe-accessible shrink-0">Active Filters:</span>
+        <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-terracotta-tint text-on-terracotta-tint border border-terracotta/25 shrink-0">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Vegetarian</span>
+          <button type="button" aria-label="Remove Vegetarian filter" class="w-4 h-4 rounded-full inline-flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-3 h-3"></i></button>
+        </span>
+        <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-amber-tint text-on-amber-tint border border-amber/40 shrink-0">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">No Nuts</span>
+          <button type="button" aria-label="Remove No Nuts filter" class="w-4 h-4 rounded-full inline-flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-3 h-3"></i></button>
+        </span>
+      </div>
+
+      <!-- Input Row -->
+      <div class="flex items-center gap-sm">
+        <input type="text" maxlength="500" placeholder="Message cafe bot…" aria-label="Message cafe bot" class="flex-1 min-h-[44px] rounded-full border border-border-subtle bg-cream px-lg py-sm font-body text-body-md text-espresso placeholder:text-taupe focus:border-terracotta focus:ring-2 focus:ring-terracotta/25 focus:outline-none">
+        <button type="button" aria-label="Send message" class="w-[44px] h-[44px] rounded-full bg-terracotta text-on-primary hover:bg-terracotta-hover inline-flex items-center justify-center shrink-0 shadow-sm cursor-pointer transition-colors duration-state-change">
+          <i data-lucide="arrow-up" class="w-5 h-5" aria-hidden="true"></i>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    function toggleCafeMenu() {
+      document.getElementById('cafe-menu').classList.toggle('hidden');
+    }
+    function switchCafe(name, tagline) {
+      document.querySelector('header span[data-design-text-token="title-md"]').textContent = name;
+      document.getElementById('header-tagline').textContent = tagline;
+      document.getElementById('cafe-menu').classList.add('hidden');
+    }
+  </script>
+
+
+</body></html>

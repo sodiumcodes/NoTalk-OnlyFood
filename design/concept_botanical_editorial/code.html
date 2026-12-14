@@ -1,0 +1,163 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Concept: Botanical Editorial — Cafe Assistant</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            mist: '#F2F4F0',
+            ivory: '#FCFBF9',
+            forest: '#1B3B2B',
+            'forest-hover': '#132A1E',
+            moss: '#4A6356',
+            rule: '#D5DDD7',
+            terracotta: '#9E3828',
+            'rose-tint': '#FCECE9',
+            'rose-ink': '#6E1E12',
+            marigold: '#92400E',
+            'marigold-tint': '#FEF3C7',
+            'sage-tint': '#E3EDE6',
+            'sage-ink': '#143822',
+          },
+          fontFamily: {
+            display: ['"Cormorant Garamond"', 'serif'],
+            body: ['"Outfit"', 'sans-serif'],
+            mono: ['"Fira Code"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&amp;family=Fira+Code:wght@500;600&amp;family=Outfit:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-mist text-forest font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] max-w-[1120px] mx-auto px-8 py-12 flex flex-col gap-10" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Centered Editorial Broadsheet Masthead -->
+    <header class="border-y border-rule py-10 flex flex-col items-center text-center gap-4">
+      <div class="w-12 h-12 rounded-full border border-forest/30 bg-ivory flex items-center justify-center">
+        <i data-lucide="coffee" class="w-5 h-5 text-forest" aria-hidden="true"></i>
+      </div>
+      <h1 class="font-display text-5xl font-bold tracking-tight text-forest">Cafe Assistant — UI Kit</h1>
+      <p class="font-body text-base text-moss max-w-2xl">Complete reusable component library built on an 8px grid with WCAG AA contrast and 44px+ touch targets.</p>
+    </header>
+
+    <!-- Editorial 2-Column Specimen Rows (Title Left / Specimen Right) -->
+    <main class="flex flex-col divide-y divide-rule">
+
+      <!-- Row 1: Buttons -->
+      <section class="py-8 grid grid-cols-1 md:grid-cols-[300px_1fr] gap-8 items-start">
+        <h2 class="font-display text-2xl font-bold text-forest leading-snug">1. Buttons (Primary, Secondary, Ghost, Destructive, Success; S/M/L; Disabled &amp; Loading)</h2>
+        <div class="bg-ivory border border-rule rounded-lg p-6 flex flex-wrap items-center gap-3">
+          <button type="button" class="min-h-[36px] px-4 rounded-full bg-forest text-ivory text-xs font-medium cursor-pointer">Primary S</button>
+          <button type="button" class="min-h-[44px] px-5 rounded-full bg-forest text-ivory hover:bg-forest-hover text-sm font-medium cursor-pointer">Primary M</button>
+          <button type="button" class="min-h-[48px] px-7 rounded-full bg-forest text-ivory hover:bg-forest-hover text-sm font-medium cursor-pointer">Primary L</button>
+          <button type="button" class="min-h-[44px] px-5 rounded-full bg-ivory border border-forest/30 text-forest hover:bg-mist text-sm font-medium cursor-pointer">Secondary</button>
+          <button type="button" class="min-h-[44px] px-4 rounded-full text-moss hover:text-forest text-sm font-medium cursor-pointer">Ghost</button>
+          <button type="button" class="min-h-[44px] px-5 rounded-full bg-terracotta text-ivory text-sm font-medium cursor-pointer">Destructive</button>
+          <button type="button" class="min-h-[44px] px-5 rounded-full bg-sage-ink text-ivory text-sm font-medium cursor-pointer">Success / Add</button>
+          <button type="button" disabled class="min-h-[44px] px-5 rounded-full bg-rule text-moss text-sm font-medium cursor-not-allowed">Disabled</button>
+          <button type="button" disabled class="min-h-[44px] px-5 rounded-full bg-forest/80 text-ivory text-sm font-medium inline-flex items-center gap-2 cursor-not-allowed"><i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Loading…</span></button>
+        </div>
+      </section>
+
+      <!-- Row 2: Text Inputs -->
+      <section class="py-8 grid grid-cols-1 md:grid-cols-[300px_1fr] gap-8 items-start">
+        <h2 class="font-display text-2xl font-bold text-forest leading-snug">2. Text Inputs (Default, Focus, Error, Disabled)</h2>
+        <div class="bg-ivory border border-rule rounded-lg p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <input type="text" placeholder="Default input…" class="min-h-[44px] rounded-none border-0 border-b border-rule bg-transparent px-2 text-sm text-forest placeholder:text-moss">
+          <input type="text" value="Focused state" class="min-h-[44px] rounded-none border-0 border-b-2 border-forest bg-mist/60 px-2 text-sm text-forest">
+          <div class="flex flex-col gap-1">
+            <input type="text" value="Invalid value" aria-invalid="true" class="min-h-[44px] w-full rounded-none border-0 border-b-2 border-terracotta bg-rose-tint/50 px-2 text-sm text-forest">
+            <span class="text-xs text-terracotta">Table number is required for dine-in.</span>
+          </div>
+          <input type="text" placeholder="Session completed." disabled class="min-h-[44px] rounded-none border-0 border-b border-rule bg-mist px-2 text-sm text-moss cursor-not-allowed">
+        </div>
+      </section>
+
+      <!-- Row 3: Controls -->
+      <section class="py-8 grid grid-cols-1 md:grid-cols-[300px_1fr] gap-8 items-start">
+        <h2 class="font-display text-2xl font-bold text-forest leading-snug">3. Controls, Stepper, Toggle &amp; Badges</h2>
+        <div class="bg-ivory border border-rule rounded-lg p-6 flex flex-wrap items-center justify-between gap-6">
+          <div class="grid grid-cols-2 bg-mist p-1 rounded-full border border-rule w-64">
+            <button type="button" class="min-h-10 rounded-full bg-forest text-ivory text-sm font-medium">Dine-In</button>
+            <button type="button" class="min-h-10 rounded-full text-moss text-sm font-medium">Takeaway</button>
+          </div>
+          <div class="inline-flex items-center rounded-full border border-rule bg-mist p-1">
+            <button type="button" aria-label="Decrease" class="w-8 h-8 rounded-full hover:bg-ivory inline-flex items-center justify-center"><i data-lucide="minus" class="w-4 h-4"></i></button>
+            <span class="w-8 text-center font-mono text-sm tabular-nums">2</span>
+            <button type="button" aria-label="Increase" class="w-8 h-8 rounded-full hover:bg-ivory inline-flex items-center justify-center"><i data-lucide="plus" class="w-4 h-4"></i></button>
+          </div>
+          <div class="inline-flex items-center gap-2">
+            <span class="w-12 h-7 rounded-full bg-forest p-1 flex items-center justify-end"><span class="w-5 h-5 rounded-full bg-ivory"></span></span>
+            <span class="text-xs font-medium text-forest">Available</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-0.5 rounded-full bg-forest text-ivory text-xs font-mono tabular-nums">3</span>
+            <span class="px-3 py-1 rounded-full bg-rose-tint text-rose-ink font-mono text-xs tabular-nums">01:42</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 4: Chips -->
+      <section class="py-8 grid grid-cols-1 md:grid-cols-[300px_1fr] gap-8 items-start">
+        <h2 class="font-display text-2xl font-bold text-forest leading-snug">4. Chips &amp; Badges</h2>
+        <div class="bg-ivory border border-rule rounded-lg p-6 flex flex-wrap items-center gap-2.5">
+          <span class="px-3 py-1 rounded-full bg-sage-tint text-sage-ink text-xs font-medium">Vegetarian ✕</span>
+          <span class="px-3 py-1 rounded-full bg-marigold-tint text-marigold text-xs font-medium">No Nuts ✕</span>
+          <span class="px-3 py-1 rounded-full bg-ivory border border-rule text-forest text-xs font-medium">Option Unselected</span>
+          <span class="px-3 py-1 rounded-full bg-forest text-ivory text-xs font-medium">Option Selected</span>
+          <span class="px-3 py-1 rounded-full bg-sage-tint text-sage-ink text-xs font-medium">VEG</span>
+          <span class="px-3 py-1 rounded-full bg-rose-tint text-rose-ink text-xs font-medium">NON-VEG</span>
+          <span class="px-3 py-1 rounded-full bg-marigold-tint text-marigold text-xs font-medium">EGG</span>
+          <span class="px-3 py-1 rounded-full bg-mist border border-rule text-forest text-xs font-medium">Placed</span>
+          <span class="px-3 py-1 rounded-full bg-marigold-tint text-marigold text-xs font-medium">Preparing</span>
+          <span class="px-3 py-1 rounded-full bg-sage-tint text-sage-ink text-xs font-medium">Ready</span>
+        </div>
+      </section>
+
+      <!-- Row 5: Chat Bubbles -->
+      <section class="py-8 grid grid-cols-1 md:grid-cols-[300px_1fr] gap-8 items-start">
+        <h2 class="font-display text-2xl font-bold text-forest leading-snug">5. Chat Bubbles, Avatar &amp; Typing Indicator</h2>
+        <div class="bg-ivory border border-rule rounded-lg p-6 flex flex-col gap-4">
+          <div class="self-end bg-forest text-ivory rounded-2xl rounded-br-sm px-4 py-3 text-sm">User message bubble</div>
+          <div class="flex items-end gap-3">
+            <div class="w-8 h-8 rounded-full bg-sage-tint text-forest flex items-center justify-center shrink-0"><i data-lucide="bot" class="w-4 h-4"></i></div>
+            <div class="bg-mist border border-rule rounded-2xl rounded-bl-sm px-4 py-3 text-sm text-forest">Assistant message bubble</div>
+          </div>
+          <div class="flex items-center gap-3">
+            <div class="bg-mist border border-rule rounded-2xl px-4 py-3 inline-flex gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-moss animate-bounce"></span>
+              <span class="w-2 h-2 rounded-full bg-moss animate-bounce" style="animation-delay:0.15s"></span>
+              <span class="w-2 h-2 rounded-full bg-moss animate-bounce" style="animation-delay:0.3s"></span>
+            </div>
+            <span class="text-xs text-moss">Typing indicator</span>
+          </div>
+          <div class="bg-mist border border-rule rounded-md p-3 text-center text-xs text-moss">System / Timeout message</div>
+        </div>
+      </section>
+
+      <!-- Row 6: Alerts -->
+      <section class="py-8 grid grid-cols-1 md:grid-cols-[300px_1fr] gap-8 items-start">
+        <h2 class="font-display text-2xl font-bold text-forest leading-snug">6. Alerts, Toasts &amp; Loaders</h2>
+        <div class="bg-ivory border border-rule rounded-lg p-6 flex flex-col gap-3">
+          <div class="rounded-md bg-marigold-tint border border-marigold/30 p-3.5 text-sm text-marigold">Warning: Cart updated in another tab.</div>
+          <div class="rounded-md bg-rose-tint border border-terracotta/30 p-3.5 text-sm text-rose-ink">Error: Unable to connect to server.</div>
+          <div class="rounded-md bg-sage-tint border border-forest/25 p-3.5 text-sm text-sage-ink">Success: Order #1042 confirmed!</div>
+          <div class="rounded-full bg-forest text-ivory px-4 py-2 inline-flex items-center gap-2 self-start mt-1">
+            <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+            <span class="text-xs font-medium">Toast: Added Classic Masala Dosa</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+
+</body></html>

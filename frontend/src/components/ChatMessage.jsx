@@ -1,63 +1,88 @@
 "use client";
 
+import BotAvatar from "./BotAvatar";
+import Icon from "./Icon";
 import SuggestionCard from "./SuggestionCard";
-import OptionChips from "./OptionChips";
+import QuickReplies from "./QuickReplies";
+import { formatTime } from "../lib/format";
 
-// Message bubble supporting user messages and assistant replies with suggestion cards
-export default function ChatMessage({
-  message,
-  onAddSuggestion,
-  onSelectOption,
-  isLatestAssistant = false,
-  disabled,
-}) {
-  const isUser = message.role === "user";
+const NOTE_STYLES = {
+  amber: { box: "bg-amber-tint border-amber/30 text-on-amber-tint", icon: "alert-triangle" },
+  danger: { box: "bg-brick-red-tint border-brick-red/30 text-on-brick-red-tint", icon: "alert-circle" },
+};
+
+// One chat turn: user bubble, assistant bubble (with notes), suggestion cards and quick replies
+export default function ChatMessage({ message, onAddSuggestion, onSelectOption, disabled, isLatest }) {
+  if (message.role === "system") {
+    return (
+      <div className="bg-surface-warm border border-border-subtle rounded-lg px-lg py-md text-center animate-rise-in">
+        <p className="font-body text-body-sm text-taupe-accessible">{message.content}</p>
+      </div>
+    );
+  }
+
+  if (message.role === "user") {
+    const time = formatTime(message.created_at);
+    return (
+      <div className="flex flex-col items-end gap-xs animate-rise-in">
+        <div className="max-w-[82%] lg:max-w-[75%] bg-primary text-on-primary rounded-xl rounded-br-sm px-lg py-md shadow-sm">
+          <p className="font-body text-body-md whitespace-pre-wrap break-words">{message.content}</p>
+        </div>
+        {time && <span className="font-label text-label-sm text-taupe-accessible tabular-nums">{time}</span>}
+      </div>
+    );
+  }
+
+  const notes = message.notes || [];
+  const suggestions = message.suggestions || [];
 
   return (
-    <div className={`flex flex-col ${isUser ? "items-end" : "items-start"} mb-4`}>
-      <div
-        className={`max-w-[85%] sm:max-w-[75%] px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed ${
-          isUser
-            ? "bg-indigo-600 text-white rounded-br-none"
-            : "bg-white text-gray-800 border border-gray-200 shadow-sm rounded-bl-none"
-        }`}
-      >
-        <p className="whitespace-pre-wrap">{message.content}</p>
+    <div className="flex flex-col items-start gap-md animate-rise-in">
+      <div className="flex items-end gap-sm max-w-[92%] lg:max-w-[85%]">
+        <BotAvatar />
+        <div className="bg-surface lg:bg-cream rounded-xl rounded-bl-sm border border-border-subtle px-lg py-md shadow-sm lg:shadow-none flex flex-col gap-sm min-w-0">
+          <p className="font-body text-body-md text-espresso whitespace-pre-wrap break-words">{message.content}</p>
+          {notes.map((note, i) => {
+            const s = NOTE_STYLES[note.tone] || NOTE_STYLES.amber;
+            return (
+              <div key={i} className={`rounded-md border px-md py-sm flex items-start gap-sm ${s.box}`}>
+                <Icon name={s.icon} className="w-4 h-4 shrink-0 mt-0.5" />
+                <span className="font-body text-body-sm">{note.text}</span>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Render structured suggestion cards when returned by the backend */}
-      {!isUser && message.suggestions && message.suggestions.length > 0 && (
-        <div className="w-full mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-[95%]">
-          {message.suggestions.map((item) => (
-            <SuggestionCard
-              key={item.item_id}
-              item={item}
-              onAdd={onAddSuggestion}
-              disabled={disabled}
-            />
+      {suggestions.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-md lg:gap-lg w-full pl-xl lg:pl-2xl">
+          {suggestions.map((item) => (
+            <SuggestionCard key={item.item_id} item={item} onAdd={onAddSuggestion} disabled={disabled} />
           ))}
         </div>
       )}
 
-      {/* Render interactive option chips; only the latest assistant message is clickable */}
-      {!isUser && message.options && (
-        <OptionChips
-          optionGroup={message.options}
-          onSelect={onSelectOption}
-          disabled={disabled || !isLatestAssistant}
-        />
+      {message.options?.options?.length > 0 && (
+        <QuickReplies group={message.options} onSelect={onSelectOption} disabled={disabled || !isLatest} />
       )}
     </div>
   );
 }
 
-// Bouncing dots animation indicating the assistant is generating a response
+// Bouncing dots while the assistant is replying
 export function TypingIndicator() {
   return (
-    <div className="flex items-center space-x-1.5 p-3 max-w-[75px] bg-white border border-gray-200 rounded-2xl rounded-bl-none shadow-sm mb-4">
-      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.3s]"></div>
-      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce [animation-delay:-0.15s]"></div>
-      <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+    <div className="flex items-end gap-sm animate-rise-in">
+      <BotAvatar />
+      <div
+        className="bg-surface lg:bg-cream rounded-xl rounded-bl-sm border border-border-subtle px-lg py-md shadow-sm lg:shadow-none flex items-center gap-1.5"
+        role="status"
+        aria-label="Assistant is typing"
+      >
+        <span className="w-2 h-2 rounded-full bg-taupe animate-bounce" />
+        <span className="w-2 h-2 rounded-full bg-taupe animate-bounce [animation-delay:0.15s]" />
+        <span className="w-2 h-2 rounded-full bg-taupe animate-bounce [animation-delay:0.3s]" />
+      </div>
     </div>
   );
 }

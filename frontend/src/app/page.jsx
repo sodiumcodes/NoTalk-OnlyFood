@@ -1,33 +1,59 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "../hooks/useSession";
 import { useCart } from "../hooks/useCart";
-import { getCafes, getSessionMessages, sendChatMessage, closeSession, getCustomerOrder, cancelCustomerOrder } from "../lib/api";
+import {
+  getCafes,
+  getSessionMessages,
+  sendChatMessage,
+  closeSession,
+  getCustomerOrder,
+  cancelCustomerOrder,
+} from "../lib/api";
 import ChatMessage, { TypingIndicator } from "../components/ChatMessage";
 import CartPanel from "../components/CartPanel";
 import OrderModal from "../components/OrderModal";
 import OrderConfirmation from "../components/OrderConfirmation";
 import OrderHistoryModal from "../components/OrderHistoryModal";
+import Icon from "../components/Icon";
 
-const ACTIVE_ORDER_KEY = "cafe_active_order";
 const RECENT_ORDERS_KEY = "cafe_customer_orders";
+const ACTIVE_ORDER_KEY = "cafe_active_order";
+const CANCELLED_NOTICE = "Your order has been cancelled. You're welcome to start a new order whenever you're ready!";
+
+const QUICK_PROMPTS = ["Show vegetarian dishes", "Something spicy", "Recommend a drink", "What's popular?"];
+
+const DIET_LABELS = {
+  veg: "Vegetarian",
+  vegetarian: "Vegetarian",
+  vegan: "Vegan",
+  "non-veg": "Non-Vegetarian",
+  egg: "Eggetarian",
+};
+
+const capitalize = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);
+const nowIso = () => new Date().toISOString();
+
+const CUISINE_TINTS = [
+  "bg-terracotta-tint text-on-terracotta-tint",
+  "bg-sage-tint text-on-sage-tint",
+  "bg-amber-tint text-on-amber-tint",
+  "bg-surface-warm text-espresso",
+];
 
 function getFriendlyCancelError(err) {
   if (err?.status === 409) {
-    return "Sorry, this order can no longer be cancelled — the 2-minute window has closed or the kitchen has already started preparing it.";
+    return "Sorry, this order can no longer be cancelled. The cancel window has closed or the kitchen has already started on it.";
   }
-  if (err?.status === 404) {
-    return "We couldn't find that order anymore. Please check with our staff.";
-  }
-  if (err?.status === 429) {
-    return "Too many requests right now — please wait a moment and try again.";
-  }
+  if (err?.status === 404) return "We couldn't find that order anymore. Please check with our staff.";
+  if (err?.status === 429) return "Too many requests right now. Please wait a moment and try again.";
   return "We're having trouble reaching the cafe server right now. Please try again in a moment.";
 }
 
-function toCafeSlug(name) {
+// URL slug for a cafe name, e.g. "Wok & Whisk" -> "wok-and-whisk"
+export function toCafeSlug(name) {
   return (name || "")
     .toLowerCase()
     .replace(/&/g, "and")
@@ -35,14 +61,18 @@ function toCafeSlug(name) {
     .replace(/^-|-$/g, "");
 }
 
-// Primary ordering page managing cafe selection, chat history, cart synchronization, and checkout flow
+// Primary ordering page: cafe choice, chat history, cart synchronization, checkout and cancel
 export default function OrderingPage({ initialSlug = null }) {
   const router = useRouter();
   const [cafes, setCafes] = useState([]);
   const [cafesLoading, setCafesLoading] = useState(true);
+  const [cafesError, setCafesError] = useState(null);
   const [activeCafe, setActiveCafe] = useState(null);
 
-  useEffect(() => {
+  // Resolve the cafe from the /<slug> route or a legacy ?cafe=<id> query
+  const loadCafes = useCallback(() => {
+    setCafesLoading(true);
+    setCafesError(null);
     const params = new URLSearchParams(window.location.search);
     const requestedId = (params.get("cafe") || "").trim().toUpperCase();
     const slug = (initialSlug || "").trim().toLowerCase();
@@ -53,29 +83,22 @@ export default function OrderingPage({ initialSlug = null }) {
         const match = slug
           ? items.find((c) => toCafeSlug(c.name) === slug)
           : items.find((c) => c.id.toUpperCase() === requestedId);
-        if (match && !slug && requestedId) {
-          router.replace(`/${toCafeSlug(match.name)}`);
-        }
+        if (match && !slug && requestedId) router.replace(`/${toCafeSlug(match.name)}`);
         setActiveCafe(match || null);
       })
-      .catch((err) => console.error("Failed to load cafes", err))
+      .catch((err) => setCafesError(err.message || "Could not load cafes."))
       .finally(() => setCafesLoading(false));
   }, [initialSlug, router]);
 
-  const handleSelectCafe = (cafe) => {
-    if (!cafe || cafe.id === activeCafe?.id) return;
-    setMessages([]);
-    setAppliedPreferences({ dietary: null, allergens: [] });
-    setCompletedOrder(null);
-    setOrderNotice(null);
-    setIsClosed(false);
-    resetCart();
-    setActiveCafe(cafe);
-    router.push(`/${toCafeSlug(cafe.name)}`);
-  };
+  useEffect(() => {
+    loadCafes();
+  }, [loadCafes]);
 
-  const { sessionId, isClosed, setIsClosed, loading: sessionLoading, error: sessionError, refreshSession } = useSession(activeCafe?.id);
-  const { cart, staleNotice, cartError, refreshCart, syncCart, addItem, updateItem, removeItem, resetCart } = useCart(sessionId);
+  const { sessionId, isClosed, setIsClosed, loading: sessionLoading, error: sessionError, refreshSession } = useSession(
+    activeCafe?.id
+  );
+  const { cart, staleNotice, cartError, refreshCart, syncCart, addItem, updateItem, removeItem, resetCart } =
+    useCart(sessionId);
 
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState("");
@@ -90,13 +113,14 @@ export default function OrderingPage({ initialSlug = null }) {
   const [historyOpen, setHistoryOpen] = useState(false);
 
   const messagesEndRef = useRef(null);
+  const inputRef = useRef(null);
 
-  // Restore recent orders and any in-window active order on page load/refresh
+  // Restore recent orders and any order still inside its cancel window
   useEffect(() => {
     try {
-      const storedRecent = window.localStorage.getItem(RECENT_ORDERS_KEY);
-      if (storedRecent) {
-        const parsed = JSON.parse(storedRecent);
+      const stored = window.localStorage.getItem(RECENT_ORDERS_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
         if (Array.isArray(parsed)) setRecentOrders(parsed);
       }
 
@@ -105,17 +129,21 @@ export default function OrderingPage({ initialSlug = null }) {
         const { order_id, access_token } = JSON.parse(storedActive);
         if (order_id && access_token) {
           getCustomerOrder(order_id, access_token)
-            .then((freshOrder) => {
-              const deadlineMs = freshOrder.cancel_deadline ? new Date(freshOrder.cancel_deadline).getTime() : 0;
-              const serverMs = freshOrder.server_time ? new Date(freshOrder.server_time).getTime() : Date.now();
-              if (freshOrder.status === "placed" && deadlineMs > serverMs) {
-                setCompletedOrder({ ...freshOrder, access_token });
+            .then((fresh) => {
+              const deadlineMs = fresh.cancel_deadline ? new Date(fresh.cancel_deadline).getTime() : 0;
+              const serverMs = fresh.server_time ? new Date(fresh.server_time).getTime() : Date.now();
+              if (fresh.status === "placed" && deadlineMs > serverMs) {
+                setCompletedOrder({ ...fresh, access_token });
               } else {
-                window.localStorage.removeItem(ACTIVE_ORDER_KEY);
+                try {
+                  window.localStorage.removeItem(ACTIVE_ORDER_KEY);
+                } catch (e) {}
               }
             })
             .catch(() => {
-              window.localStorage.removeItem(ACTIVE_ORDER_KEY);
+              try {
+                window.localStorage.removeItem(ACTIVE_ORDER_KEY);
+              } catch (e) {}
             });
         }
       }
@@ -126,7 +154,7 @@ export default function OrderingPage({ initialSlug = null }) {
 
   // Auto-scroll chat view to bottom when new messages or typing indicators appear
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, sending]);
 
   // Load existing conversation history and cart on session initialization/refresh
@@ -135,14 +163,11 @@ export default function OrderingPage({ initialSlug = null }) {
     refreshCart();
     getSessionMessages(sessionId)
       .then((data) => {
-        if (data?.messages) {
-          setMessages(data.messages);
-        }
+        if (data?.messages) setMessages(data.messages);
       })
       .catch((err) => console.error("Could not load message history", err));
   }, [sessionId, refreshCart]);
 
-  // Send user message, stream response, and update suggestions, options, and cart
   const handleStartNewOrder = async () => {
     if (sessionId) {
       try {
@@ -166,13 +191,14 @@ export default function OrderingPage({ initialSlug = null }) {
     refreshSession();
   };
 
+  // Send a user message and append the assistant reply, suggestions, options and cart
   const handleSendMessage = async (textOrEvent, selectedOptions = null) => {
     if (textOrEvent?.preventDefault) textOrEvent.preventDefault();
     const text = (typeof textOrEvent === "string" ? textOrEvent : inputValue).trim();
     if (!text || sending || isClosed) return;
 
     if (typeof textOrEvent !== "string") setInputValue("");
-    setMessages((prev) => [...prev, { role: "user", content: text }]);
+    setMessages((prev) => [...prev, { role: "user", content: text, created_at: nowIso() }]);
     setSending(true);
 
     if (selectedOptions?.dietary) {
@@ -198,6 +224,7 @@ export default function OrderingPage({ initialSlug = null }) {
           content: res.response,
           suggestions: res.suggestions || [],
           options: res.options || null,
+          created_at: nowIso(),
         },
       ]);
       if (res.cart) syncCart(res.cart);
@@ -207,18 +234,28 @@ export default function OrderingPage({ initialSlug = null }) {
         if (err.status === 410) {
           setMessages((prev) => [
             ...prev,
-            { role: "assistant", content: "Your visit timed out after a period of inactivity. Please start a new order to continue!" },
+            { role: "system", content: "Your visit timed out after a period of inactivity. Please start a new order to continue!" },
           ]);
           return;
         }
       }
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: err.message || "Unable to process message right now." },
-      ]);
+      setMessages((prev) => [...prev, { role: "system", content: err.message || "Unable to process message right now." }]);
     } finally {
       setSending(false);
     }
+  };
+
+  // Switching cafe starts a fresh visit; each cafe keeps its own session
+  const handleSelectCafe = (cafe) => {
+    if (!cafe || cafe.id === activeCafe?.id) return;
+    setMessages([]);
+    setAppliedPreferences({ dietary: null, allergens: [] });
+    setCompletedOrder(null);
+    setOrderNotice(null);
+    setIsClosed(false);
+    resetCart();
+    setActiveCafe(cafe);
+    router.push(`/${toCafeSlug(cafe.name)}`);
   };
 
   const handleCancelOrder = async (targetOrder) => {
@@ -231,32 +268,26 @@ export default function OrderingPage({ initialSlug = null }) {
 
       if (completedOrder?.order_id === updated.order_id) {
         setCompletedOrder(updatedWithToken);
-        setOrderNotice("Your order has been cancelled. You're welcome to start a new order whenever you're ready!");
+        setOrderNotice(CANCELLED_NOTICE);
       }
 
       try {
         window.localStorage.removeItem(ACTIVE_ORDER_KEY);
-        setRecentOrders((prev) => {
-          const next = prev.map((o) =>
-            o.order_id === updated.order_id ? { ...o, status: updated.status } : o
-          );
-          window.localStorage.setItem(RECENT_ORDERS_KEY, JSON.stringify(next));
-          return next;
-        });
       } catch (e) {}
+      setRecentOrders((prev) => {
+        const next = prev.map((o) => (o.order_id === updated.order_id ? { ...o, status: updated.status } : o));
+        try {
+          window.localStorage.setItem(RECENT_ORDERS_KEY, JSON.stringify(next));
+        } catch (e) {}
+        return next;
+      });
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "Your order has been cancelled. You're welcome to start a new order whenever you're ready!",
-        },
-      ]);
+      setMessages((prev) => [...prev, { role: "assistant", content: CANCELLED_NOTICE, created_at: nowIso() }]);
       return updatedWithToken;
     } catch (err) {
       const friendly = getFriendlyCancelError(err);
       setOrderNotice(friendly);
-      setMessages((prev) => [...prev, { role: "assistant", content: friendly }]);
+      setMessages((prev) => [...prev, { role: "system", content: friendly }]);
       return null;
     } finally {
       setIsCancelling(false);
@@ -280,7 +311,7 @@ export default function OrderingPage({ initialSlug = null }) {
     });
   };
 
-  // Add item to cart with Requirement 4.1 allergen info and interactive options
+  // Add a suggested item and echo what the menu data says about its allergens
   const handleAddItem = async (itemId) => {
     let matchedItem = null;
     for (const msg of messages) {
@@ -295,258 +326,382 @@ export default function OrderingPage({ initialSlug = null }) {
 
     const result = await addItem(itemId, 1);
     if (!result?.ok) {
-      setMessages((prev) => [
-        ...prev,
-        { role: "assistant", content: result?.reason || `Could not add ${name} to your cart.` },
-      ]);
-      return;
+      // Throw so the card shows its error state instead of "Added"
+      throw new Error(result?.reason || `Could not add ${name} to your cart.`);
     }
 
-    let allergenText = "";
-
-    if (itemAllergens.length > 0) {
-      allergenText = `Added ${name} to your cart.\nContains: ${itemAllergens.join(", ")}.`;
-    } else {
-      allergenText = `Added ${name} to your cart.\nNo allergens listed in the menu data.`;
-    }
+    const notes = [];
+    let options = null;
 
     const conflicts = appliedPreferences.allergens.filter((a) =>
       itemAllergens.map((x) => x.toLowerCase()).includes(a.toLowerCase())
     );
     if (conflicts.length > 0) {
-      allergenText = `⚠️ Warning: ${name} contains ${conflicts.join(", ")} which matches your reported allergy!\n` + allergenText;
+      notes.push({ tone: "danger", text: `Heads up: ${name} contains ${conflicts.join(", ")}, which matches your reported allergy.` });
+    }
+
+    if (itemAllergens.length > 0) {
+      notes.push({ tone: "amber", text: `Allergen note: contains ${itemAllergens.join(", ")}.` });
+      options = {
+        key: "allergens",
+        type: "multi_select",
+        options: itemAllergens
+          .map((a) => ({ label: a, value: a.toLowerCase() }))
+          .concat([{ label: "None", value: "none" }]),
+      };
+    } else {
+      notes.push({ tone: "amber", text: "No allergens listed in the menu data." });
     }
 
     setMessages((prev) => [
       ...prev,
-      { role: "assistant", content: allergenText },
+      { role: "assistant", content: `Added ${name} to your cart.`, notes, options, created_at: nowIso() },
     ]);
   };
 
+  const closeCart = useCallback(() => setCartOpen(false), []);
+  const closeCheckout = useCallback(() => setCheckoutOpen(false), []);
+  const closeHistory = useCallback(() => setHistoryOpen(false), []);
+
   const cartCount = cart.lines?.reduce((sum, item) => sum + item.quantity, 0) || 0;
+  const hasFilters = appliedPreferences.dietary || appliedPreferences.allergens.length > 0;
+  // Quick replies stay answerable until the customer sends their next message
+  const lastUserIndex = messages.reduce((acc, m, i) => (m.role === "user" ? i : acc), -1);
+  const showCartButton = !isClosed && !completedOrder;
 
   if (cafesLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-6 bg-gray-50 text-center">
-        <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-3" />
-        <p className="text-xs text-gray-700 font-medium">Loading cafes...</p>
-      </div>
+      <StatusScreen>
+        <section className="bg-surface rounded-xl border border-border-subtle p-xl shadow-sm flex flex-col items-center text-center gap-md" role="status">
+          <Icon name="loader" className="w-8 h-8 text-terracotta animate-spin" />
+          <h1 className="font-headline text-title-lg text-espresso">Loading cafes…</h1>
+        </section>
+      </StatusScreen>
     );
   }
 
-  // Show a simple cafe picker when ?cafe= is missing or invalid
+  if (cafesError) {
+    return (
+      <StatusScreen>
+        <ErrorCard title="Unable to Connect" message={cafesError} onRetry={loadCafes} />
+      </StatusScreen>
+    );
+  }
+
+  // Cafe picker when the URL names no known cafe (design screen A)
   if (!activeCafe) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-6 bg-gray-50">
-        <div className="w-full max-w-md bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
-          <h1 className="text-lg font-bold text-gray-900">Choose a Cafe</h1>
-          <p className="text-xs text-gray-500 mt-1 mb-4">Select a cafe to start ordering.</p>
-          <div className="space-y-2.5">
-            {cafes.map((cafe) => (
-              <button
-                key={cafe.id}
-                type="button"
-                onClick={() => handleSelectCafe(cafe)}
-                className="w-full text-left p-3 border border-gray-200 hover:border-indigo-400 hover:bg-indigo-50/40 rounded-lg transition-colors"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-sm font-semibold text-gray-900">{cafe.name}</span>
-                  {cafe.cuisine && <span className="text-[11px] text-indigo-600 font-medium">{cafe.cuisine}</span>}
-                </div>
-                {cafe.tagline && <p className="text-xs text-gray-600 mt-1">{cafe.tagline}</p>}
-              </button>
-            ))}
+      <StatusScreen>
+        <div className="flex flex-col gap-xl">
+          <div className="flex flex-col items-center text-center gap-md">
+            <div className="w-16 h-16 rounded-2xl bg-terracotta-tint border border-terracotta/20 flex items-center justify-center shadow-sm">
+              <Icon name="coffee" className="w-8 h-8 text-terracotta" />
+            </div>
+            <div className="flex flex-col gap-xs">
+              <h1 className="font-display text-display-lg-mobile text-espresso text-balance">Choose your cafe</h1>
+              <p className="font-body text-body-md text-taupe-accessible text-pretty">Pick a cafe to start chatting and ordering.</p>
+            </div>
           </div>
+          {cafes.length === 0 ? (
+            <p className="font-body text-body-md text-taupe-accessible text-center">No cafes are available right now.</p>
+          ) : (
+            <div className="flex flex-col gap-md">
+              {cafes.map((cafe, i) => (
+                <button
+                  key={cafe.id}
+                  type="button"
+                  onClick={() => handleSelectCafe(cafe)}
+                  className="text-left bg-surface rounded-xl border border-border-subtle p-lg shadow-sm hover:border-terracotta/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta transition-colors duration-state-change flex items-center justify-between gap-md cursor-pointer"
+                >
+                  <div className="flex flex-col gap-xs min-w-0">
+                    <div className="flex items-center gap-sm flex-wrap">
+                      <span className="font-title text-title-md text-espresso">{cafe.name}</span>
+                      {cafe.cuisine && (
+                        <span className={`font-label text-label-sm px-sm py-xs rounded-full ${CUISINE_TINTS[i % CUISINE_TINTS.length]}`}>
+                          {cafe.cuisine}
+                        </span>
+                      )}
+                    </div>
+                    {cafe.tagline && <p className="font-body text-body-sm text-taupe-accessible">{cafe.tagline}</p>}
+                  </div>
+                  <Icon name="chevron-up" className="w-5 h-5 text-taupe-accessible shrink-0 rotate-90" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      </div>
+      </StatusScreen>
     );
   }
 
-  // Display visible error state with retry action if session initialization fails
+  // Connection error state (design screen B, state 3)
   if (sessionError) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-6 bg-gray-50 text-center">
-        <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center text-xl mb-3">
-          ⚠️
-        </div>
-        <h2 className="text-base font-bold text-gray-900 mb-1">Unable to Connect</h2>
-        <p className="text-xs text-gray-600 max-w-sm mb-4 leading-relaxed">{sessionError}</p>
-        <button
-          type="button"
-          onClick={refreshSession}
-          className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors"
-        >
-          Retry Connection
-        </button>
-      </div>
+      <StatusScreen>
+        <ErrorCard title="Unable to Connect" message={sessionError} onRetry={refreshSession} />
+      </StatusScreen>
     );
   }
 
-  // Display clear loading indicator while session is being established
+  // Session start-up state (design screen B, state 2)
   if (sessionLoading) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-6 bg-gray-50 text-center">
-        <div className="w-8 h-8 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mb-3" />
-        <p className="text-xs text-gray-700 font-medium">Starting ordering session...</p>
-        <p className="text-[11px] text-gray-400 mt-1">Connecting to cafe server</p>
-      </div>
+      <StatusScreen>
+        <section className="bg-surface rounded-xl border border-border-subtle p-xl shadow-sm flex flex-col items-center text-center gap-md" role="status">
+          <div className="relative w-16 h-16 rounded-2xl bg-terracotta-tint flex flex-col items-center justify-center">
+            <div className="flex gap-1 mb-0.5" aria-hidden="true">
+              <span className="w-0.5 h-2.5 rounded-full bg-terracotta steam-line" />
+              <span className="w-0.5 h-3 rounded-full bg-terracotta steam-line" />
+              <span className="w-0.5 h-2.5 rounded-full bg-terracotta steam-line" />
+            </div>
+            <Icon name="coffee" className="w-7 h-7 text-terracotta" />
+          </div>
+          <div className="flex flex-col gap-xs">
+            <h1 className="font-headline text-title-lg text-espresso">Starting ordering session…</h1>
+            <p className="font-body text-body-sm text-taupe-accessible">Connecting to cafe server</p>
+          </div>
+        </section>
+      </StatusScreen>
     );
   }
 
   return (
-    <div className="flex flex-col h-screen max-w-5xl mx-auto bg-white border-x border-gray-200">
-      {/* Header with title, My Orders, and mobile cart toggle */}
-      <header className="flex items-center justify-between px-4 py-3 border-b border-gray-200 bg-white">
-        <div>
-          <select
-            aria-label="Switch cafe"
-            value={activeCafe.id}
-            onChange={(e) => {
-              const next = cafes.find((c) => c.id === e.target.value);
-              if (next) handleSelectCafe(next);
-            }}
-            className="text-base font-bold text-gray-900 bg-transparent border border-gray-200 rounded-md px-2 py-0.5 pr-6 focus:outline-none focus:ring-1 focus:ring-indigo-500 cursor-pointer"
-          >
-            {cafes.map((cafe) => (
-              <option key={cafe.id} value={cafe.id}>
-                {cafe.name}
-              </option>
-            ))}
-          </select>
-          <p className="text-[11px] text-gray-500 mt-0.5">{isClosed || completedOrder ? "Ordering completed" : activeCafe.tagline || "Ask for recommendations or dishes"}</p>
+    <div className="h-[100dvh] flex flex-col lg:max-w-[1024px] lg:mx-auto lg:px-xl lg:py-xl lg:gap-lg">
+      {/* Frosted header */}
+      <header className="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-border-subtle px-lg py-md flex items-center justify-between gap-sm lg:rounded-xl lg:border lg:px-xl lg:shadow-sm">
+        <div className="flex items-center gap-md min-w-0">
+          <div className="hidden lg:flex w-10 h-10 rounded-xl bg-terracotta-tint items-center justify-center shrink-0">
+            <Icon name="coffee" className="w-5 h-5 text-terracotta" />
+          </div>
+          <div className="min-w-0">
+            <div className="relative inline-flex items-center max-w-full">
+              <select
+                aria-label="Switch cafe"
+                value={activeCafe.id}
+                onChange={(e) => handleSelectCafe(cafes.find((c) => c.id === e.target.value))}
+                className="appearance-none bg-transparent pr-lg font-headline text-title-md lg:text-title-lg text-espresso truncate max-w-full cursor-pointer rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
+              >
+                {cafes.map((cafe) => (
+                  <option key={cafe.id} value={cafe.id}>
+                    {cafe.name}
+                  </option>
+                ))}
+              </select>
+              <Icon name="chevron-up" className="w-4 h-4 text-taupe-accessible rotate-180 absolute right-0 pointer-events-none" />
+            </div>
+            <p className="font-body text-body-sm text-taupe-accessible truncate">
+              {isClosed || completedOrder ? (
+                "Ordering completed"
+              ) : (
+                <>
+                  <span className="lg:hidden">Chat to browse &amp; order</span>
+                  <span className="hidden lg:inline">Ask for recommendations or dishes</span>
+                </>
+              )}
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          {recentOrders.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setHistoryOpen(true)}
-              className="relative px-2.5 py-1 text-xs font-semibold text-gray-700 bg-gray-100 hover:bg-gray-200 border border-gray-300 rounded-lg transition-colors flex items-center gap-1.5"
-            >
-              <span>My Orders</span>
-              <span className="px-1.5 py-0.2 bg-gray-700 text-white rounded-full text-[10px] font-bold">
-                {recentOrders.length}
-              </span>
-            </button>
-          )}
+
+        <div className="flex items-center gap-sm lg:gap-md shrink-0">
           <button
             type="button"
-            onClick={() => setCartOpen((prev) => !prev)}
-            className="relative px-3 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 border border-indigo-200 rounded-lg sm:hidden"
+            onClick={() => setHistoryOpen(true)}
+            className="min-h-[44px] px-md lg:px-lg py-xs lg:py-sm rounded-full bg-surface-warm border border-border-subtle hover:bg-border-subtle/50 text-espresso inline-flex items-center gap-xs lg:gap-sm cursor-pointer transition-colors duration-state-change"
           >
-            {completedOrder ? "Order" : "Cart"}{" "}
-            {!completedOrder && cartCount > 0 && (
-              <span className="ml-1 px-1.5 py-0.2 bg-indigo-600 text-white rounded-full text-[10px]">{cartCount}</span>
+            <Icon name="receipt" className="hidden lg:block w-4 h-4 text-terracotta" />
+            <span className="font-label text-label-sm lg:text-label-md">My Orders</span>
+            {recentOrders.length > 0 && (
+              <span className="px-1.5 lg:px-2 py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm tabular-nums">
+                {recentOrders.length}
+              </span>
             )}
           </button>
+
+          {showCartButton && (
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              aria-label={completedOrder ? "Open placed order" : `Open cart with ${cartCount} items`}
+              className="lg:hidden relative w-[44px] h-[44px] rounded-full bg-espresso text-on-primary inline-flex items-center justify-center shadow-sm cursor-pointer hover:opacity-90 transition-opacity duration-state-change"
+            >
+              <Icon name="shopping-bag" className="w-5 h-5" />
+              {!completedOrder && cartCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[20px] h-[20px] px-1 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center tabular-nums border-2 border-cream">
+                  {cartCount}
+                </span>
+              )}
+            </button>
+          )}
         </div>
       </header>
 
-      {/* Main chat & cart layout */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[minmax(0,1fr)] lg:gap-xl">
         {completedOrder ? (
-          <OrderConfirmation
-            order={completedOrder}
-            notice={orderNotice}
-            onReset={handleStartNewOrder}
-          />
+          <main className="flex-1 min-h-0 flex flex-col lg:bg-surface lg:rounded-xl lg:border lg:border-border-subtle lg:shadow-sm overflow-hidden">
+            <OrderConfirmation
+              order={completedOrder}
+              notice={orderNotice}
+              onReset={handleStartNewOrder}
+              onCancelOrder={handleCancelOrder}
+              isCancelling={isCancelling}
+            />
+          </main>
         ) : (
-          <main className="flex-1 flex flex-col min-w-0">
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {messages.length === 0 && (
-                <div className="text-center py-10 text-xs text-gray-500 space-y-1">
-                  <p className="font-semibold text-gray-700">Welcome to {activeCafe.name}!</p>
-                  {activeCafe.tagline && <p>{activeCafe.tagline}</p>}
-                  <p className="text-gray-400">Ask what you would like to eat or drink today.</p>
-                </div>
-              )}
-              {messages.map((m, idx) => {
-                // Only the latest assistant message's option chips should remain clickable.
-                const isLatestAssistant =
-                  m.role === "assistant" &&
-                  idx === messages.findLastIndex((msg) => msg.role === "assistant");
-                return (
+          <main className="flex-1 min-h-0 flex flex-col lg:bg-surface lg:rounded-xl lg:border lg:border-border-subtle lg:shadow-sm overflow-hidden">
+            <div className="flex-1 overflow-y-auto">
+              <div className="max-w-2xl mx-auto lg:max-w-none px-lg py-lg lg:p-xl flex flex-col gap-lg">
+                {/* Welcome card with quick prompts */}
+                <section className="bg-surface lg:bg-cream rounded-xl border border-border-subtle p-lg shadow-sm lg:shadow-none flex flex-col gap-md">
+                  <div className="flex items-center gap-sm">
+                    <div className="w-10 h-10 rounded-full bg-terracotta-tint flex items-center justify-center shrink-0 lg:hidden">
+                      <Icon name="sparkles" className="w-5 h-5 text-terracotta" />
+                    </div>
+                    <div>
+                      <h2 className="font-headline text-title-md lg:text-headline-md text-espresso">Welcome to {activeCafe.name}</h2>
+                      <p className="font-body text-body-sm lg:text-body-md text-taupe-accessible">
+                        {activeCafe.tagline ? `${activeCafe.tagline} ` : ""}Ask what you would like to eat or drink today.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-sm">
+                    {QUICK_PROMPTS.map((prompt) => (
+                      <button
+                        key={prompt}
+                        type="button"
+                        onClick={() => handleSendMessage(prompt)}
+                        disabled={sending || isClosed}
+                        className="min-h-10 lg:min-h-[36px] px-md py-xs rounded-full bg-surface-warm lg:bg-surface border border-border-subtle text-espresso hover:bg-terracotta-tint hover:border-terracotta/40 disabled:opacity-50 disabled:cursor-not-allowed font-label text-label-md cursor-pointer transition-colors duration-state-change"
+                      >
+                        {prompt}
+                      </button>
+                    ))}
+                  </div>
+                </section>
+
+                {messages.map((m, idx) => (
                   <ChatMessage
-                    key={idx}
+                    key={m.id ?? idx}
                     message={m}
                     onAddSuggestion={handleAddItem}
                     onSelectOption={handleSelectOption}
-                    isLatestAssistant={isLatestAssistant}
                     disabled={sending || isClosed}
+                    isLatest={idx > lastUserIndex}
                   />
-                );
-              })}
-              {sending && <TypingIndicator />}
-              <div ref={messagesEndRef} />
+                ))}
+                {sending && <TypingIndicator />}
+                <div ref={messagesEndRef} />
+              </div>
             </div>
 
-            {/* Active applied preferences chips bar */}
-            {(appliedPreferences.dietary || appliedPreferences.allergens.length > 0) && (
-              <div className="px-3 py-1.5 bg-gray-50 border-t border-gray-200 flex flex-wrap items-center gap-1.5 text-xs text-gray-600">
-                <span className="font-semibold text-gray-500 text-[11px]">Active Filters:</span>
-                {appliedPreferences.dietary && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-medium border border-indigo-200">
-                    {appliedPreferences.dietary}
-                    <button type="button" onClick={handleClearDietary} className="hover:text-red-500 font-bold ml-0.5" title="Clear dietary preference">✕</button>
-                  </span>
+            {/* Active filters + composer */}
+            <footer className="sticky bottom-0 z-20 bg-surface/95 backdrop-blur-md lg:backdrop-blur-none lg:bg-surface-warm/50 border-t border-border-subtle px-lg lg:px-xl py-md">
+              <div className="max-w-2xl mx-auto lg:max-w-none flex flex-col gap-sm">
+                {hasFilters && (
+                  <div className="flex items-center gap-sm overflow-x-auto lg:flex-wrap pb-xs lg:pb-0">
+                    <span className="font-label text-label-sm text-taupe-accessible shrink-0">Active Filters:</span>
+                    {appliedPreferences.dietary && (
+                      <span className="inline-flex items-center gap-xs px-md py-xs rounded-full bg-terracotta-tint text-on-terracotta-tint border border-terracotta/25 shrink-0">
+                        <span className="font-label text-label-sm">
+                          {DIET_LABELS[String(appliedPreferences.dietary).toLowerCase()] || capitalize(appliedPreferences.dietary)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={handleClearDietary}
+                          disabled={sending || isClosed}
+                          aria-label="Remove dietary filter"
+                          className="w-4 h-4 rounded-full inline-flex items-center justify-center hover:bg-terracotta/15 cursor-pointer"
+                        >
+                          <Icon name="x" className="w-3 h-3" />
+                        </button>
+                      </span>
+                    )}
+                    {appliedPreferences.allergens.map((alg) => (
+                      <span
+                        key={alg}
+                        className="inline-flex items-center gap-xs px-md py-xs rounded-full bg-amber-tint text-on-amber-tint border border-amber/40 shrink-0"
+                      >
+                        <span className="font-label text-label-sm">No {capitalize(alg)}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleClearAllergen(alg)}
+                          disabled={sending || isClosed}
+                          aria-label={`Remove No ${alg} filter`}
+                          className="w-4 h-4 rounded-full inline-flex items-center justify-center hover:bg-amber/20 cursor-pointer"
+                        >
+                          <Icon name="x" className="w-3 h-3" />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
                 )}
-                {appliedPreferences.allergens.map((alg) => (
-                  <span key={alg} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 text-[11px] font-medium border border-amber-200">
-                    No {alg}
-                    <button type="button" onClick={() => handleClearAllergen(alg)} className="hover:text-red-500 font-bold ml-0.5" title="Remove allergen filter">✕</button>
-                  </span>
-                ))}
-              </div>
-            )}
 
-            <form onSubmit={handleSendMessage} className="p-3 border-t border-gray-200 bg-gray-50 flex gap-2">
-              <input
-                type="text"
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                placeholder={isClosed ? "Session completed." : "Message cafe bot..."}
-                disabled={sending || isClosed}
-                maxLength={500}
-                className="flex-1 text-xs px-3 py-2 bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-1 focus:ring-indigo-500"
-              />
-              <button
-                type="submit"
-                disabled={sending || isClosed || !inputValue.trim()}
-                className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors"
-              >
-                Send
-              </button>
-            </form>
+                {isClosed ? (
+                  <button
+                    type="button"
+                    onClick={handleStartNewOrder}
+                    className="min-h-[44px] w-full rounded-md bg-espresso text-on-primary hover:opacity-90 font-label text-label-lg shadow-sm cursor-pointer transition-opacity duration-state-change"
+                  >
+                    Start New Order
+                  </button>
+                ) : (
+                  <form onSubmit={handleSendMessage} className="flex items-center gap-sm">
+                    <input
+                      ref={inputRef}
+                      type="text"
+                      value={inputValue}
+                      onChange={(e) => setInputValue(e.target.value)}
+                      placeholder="Message cafe bot…"
+                      aria-label="Message cafe bot"
+                      disabled={sending}
+                      maxLength={500}
+                      className="flex-1 min-w-0 min-h-[44px] rounded-full border border-border-subtle bg-cream lg:bg-surface px-lg py-sm font-body text-body-md text-espresso placeholder:text-taupe focus:border-terracotta focus:ring-2 focus:ring-terracotta/25 focus:outline-none disabled:opacity-60"
+                    />
+                    <button
+                      type="submit"
+                      aria-label="Send message"
+                      disabled={sending || !inputValue.trim()}
+                      className="w-[44px] h-[44px] rounded-full bg-terracotta lg:bg-primary text-on-primary hover:bg-terracotta-hover disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center justify-center shrink-0 shadow-sm cursor-pointer transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2"
+                    >
+                      <Icon name="arrow-up" className="w-5 h-5" />
+                    </button>
+                  </form>
+                )}
+              </div>
+            </footer>
           </main>
         )}
 
-        <CartPanel
-          cart={cart}
-          staleNotice={staleNotice}
-          cartError={cartError}
-          isOpen={cartOpen}
-          onClose={() => setCartOpen(false)}
-          onUpdateItem={updateItem}
-          onRemoveItem={removeItem}
-          onCheckout={() => setCheckoutOpen(true)}
-          disabled={sending || isClosed}
-          completedOrder={completedOrder}
-          onCancelOrder={handleCancelOrder}
-          isCancelling={isCancelling}
-        />
+          <CartPanel
+            cart={cart}
+            itemCount={completedOrder ? (completedOrder.items || []).reduce((n, i) => n + i.quantity, 0) : cartCount}
+            staleNotice={staleNotice}
+            cartError={cartError}
+            completedOrder={completedOrder}
+            isOpen={cartOpen}
+            onClose={closeCart}
+            onUpdateItem={updateItem}
+            onRemoveItem={removeItem}
+            onCheckout={() => {
+              setCartOpen(false);
+              setCheckoutOpen(true);
+            }}
+            disabled={sending || isClosed}
+          />
       </div>
 
       <OrderModal
         sessionId={sessionId}
         cart={cart}
+        itemCount={cartCount}
         isOpen={checkoutOpen}
-        onClose={() => setCheckoutOpen(false)}
+        onClose={closeCheckout}
         onSuccess={(order) => {
           setCheckoutOpen(false);
           setCompletedOrder(order);
           setOrderNotice(null);
           setIsClosed(true);
 
-          // Save active order (for 2-min cancel restore) and recent order history
+          // Remember the order for My Orders, and for restoring the cancel window after a refresh
           try {
             if (order.access_token) {
               window.localStorage.setItem(
@@ -554,24 +709,32 @@ export default function OrderingPage({ initialSlug = null }) {
                 JSON.stringify({ order_id: order.order_id, access_token: order.access_token })
               );
             }
+          } catch (e) {
+            console.warn("Could not save active order", e);
+          }
+          try {
             const summary = {
               order_id: order.order_id,
               cafe_name: order.cafe_name || activeCafe?.name || "",
+              status: order.status,
               access_token: order.access_token,
               order_type: order.order_type,
               table_number: order.table_number,
               contact: order.contact,
-              status: order.status,
               total: order.total,
-              created_at: order.created_at || new Date().toISOString(),
+              created_at: order.created_at || nowIso(),
             };
             setRecentOrders((prev) => {
               const updated = [summary, ...prev.filter((o) => o.order_id !== order.order_id)].slice(0, 10);
-              window.localStorage.setItem(RECENT_ORDERS_KEY, JSON.stringify(updated));
+              try {
+                window.localStorage.setItem(RECENT_ORDERS_KEY, JSON.stringify(updated));
+              } catch (e) {
+                console.warn("Could not save order to local storage", e);
+              }
               return updated;
             });
           } catch (e) {
-            console.warn("Could not save order to local storage", e);
+            console.warn("Could not save order summary", e);
           }
         }}
         onStaleCart={(freshCart) => syncCart(freshCart)}
@@ -579,11 +742,48 @@ export default function OrderingPage({ initialSlug = null }) {
 
       <OrderHistoryModal
         isOpen={historyOpen}
-        onClose={() => setHistoryOpen(false)}
+        onClose={closeHistory}
         orders={recentOrders}
         onCancelOrder={handleCancelOrder}
         isCancelling={isCancelling}
       />
     </div>
+  );
+}
+
+// Centered brand shell for loading and connection-error states
+function StatusScreen({ children }) {
+  return (
+    <div className="min-h-[100dvh] max-w-[420px] mx-auto px-lg py-xl flex flex-col gap-xl">
+      <header className="flex items-center gap-sm">
+        <div className="w-9 h-9 rounded-lg bg-terracotta-tint flex items-center justify-center">
+          <Icon name="coffee" className="w-5 h-5 text-terracotta" />
+        </div>
+        <span className="font-headline text-title-md text-espresso">Cafe Assistant</span>
+      </header>
+      <main className="flex-1 flex flex-col justify-center pb-3xl">{children}</main>
+    </div>
+  );
+}
+
+function ErrorCard({ title, message, onRetry }) {
+  return (
+    <section className="bg-surface rounded-xl border border-brick-red/30 p-xl shadow-sm flex flex-col items-center text-center gap-lg">
+      <div className="w-14 h-14 rounded-full bg-brick-red-tint flex items-center justify-center">
+        <Icon name="wifi-off" className="w-7 h-7 text-brick-red" />
+      </div>
+      <div className="flex flex-col gap-xs">
+        <h1 className="font-headline text-title-lg text-espresso">{title}</h1>
+        <p className="font-body text-body-sm text-taupe-accessible text-pretty">{message}</p>
+      </div>
+      <button
+        type="button"
+        onClick={onRetry}
+        className="min-h-[44px] w-full px-xl py-md rounded-md bg-primary text-on-primary hover:bg-terracotta-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 transition-colors duration-state-change inline-flex items-center justify-center gap-sm shadow-sm cursor-pointer"
+      >
+        <Icon name="refresh-cw" className="w-4 h-4" />
+        <span className="font-label text-label-lg">Retry Connection</span>
+      </button>
+    </section>
   );
 }

@@ -1,0 +1,317 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Suggestion Card States — Cafe Assistant</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cream': '#FAF6F0',
+        'surface': '#FFFFFF',
+        'on-surface': '#2B1D14',
+        'surface-warm': '#F5EFE6',
+        'surface-elevated': '#FFFFFF',
+        'espresso': '#2B1D14',
+        'taupe': '#8A7A6B',
+        'taupe-accessible': '#6A5C4E',
+        'border-subtle': '#EADFD2',
+        'terracotta': '#C8663A',
+        'terracotta-hover': '#B05729',
+        'terracotta-tint': '#FFEDE7',
+        'on-terracotta-tint': '#591D00',
+        'sage': '#5E8C61',
+        'sage-hover': '#4C754F',
+        'sage-tint': '#E8F3E9',
+        'on-sage-tint': '#0A3816',
+        'amber': '#E7A33B',
+        'amber-tint': '#FFF4E0',
+        'on-amber-tint': '#452B00',
+        'brick-red': '#C0392B',
+        'brick-red-hover': '#A22D21',
+        'brick-red-tint': '#FDEDEB',
+        'on-brick-red-tint': '#690001',
+        'primary': '#9B441B',
+        'on-primary': '#FFFFFF',
+        'secondary': '#3C6840',
+        'on-secondary': '#FFFFFF',
+        'error': '#B02D21',
+        'on-error': '#FFFFFF',
+        'scrim': '#2B1D14',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-cream text-espresso font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <div class="min-h-[1024px] max-w-[1200px] mx-auto px-xl py-2xl flex flex-col gap-xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <header class="flex flex-col gap-xs">
+      <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-espresso">Screen D — Suggestion Card Component</h1>
+      <p data-design-text-token="body-md" class="font-body text-body-md text-taupe-accessible">
+        All 8 interactive, loading, fallback, and diet-badge states for dish suggestion cards (16:10 image, ₹ pricing, 44px CTA).
+      </p>
+    </header>
+
+    <main class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-lg items-stretch">
+
+      <!-- 1. Default (VEG) -->
+      <div class="flex flex-col gap-xs">
+        <span class="font-label text-label-sm text-taupe-accessible">1. Default (VEG)</span>
+        <article class="bg-surface rounded-xl border border-border-subtle shadow-sm overflow-hidden flex flex-col h-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrALNY20NpPu1PxdO4DRLGYROEnehb2AKTH7QZ-fBsvrc2rN7Uwf9ApMG4WfzH48LJSIl-Yv2popKv2HkSTSDDHRkd8jYXEnAHBXsaOXDkoOJgL_CCOqbm5hbRgl7bpW77UP1R4ao9D5Ra2Lp5Y3Ecw8A7bytUFvEBQ4gjtC91GHCGrYiUwFBM1KBEGW4pe2rbWNt7lq_uexSajTIdDom1YXC-XPB65s3JmkT1pHve7y_XyTuph6crtcU4H8IuLk" alt="Paneer Tikka Sandwich" class="aspect-[16/10] w-full object-cover">
+          <div class="p-lg flex flex-col gap-sm flex-1">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-title text-title-md text-espresso truncate">Paneer Tikka Sandwich</h2>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-sage-tint text-on-sage-tint shrink-0">
+                <span class="w-2.5 h-2.5 rounded-sm border border-sage flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-sage"></span></span>
+                <span class="font-label text-label-sm">VEG</span>
+              </span>
+            </div>
+            <p class="font-body text-body-sm text-taupe-accessible line-clamp-2 flex-1">Char-grilled spiced paneer, cheddar &amp; mint chutney on sourdough.</p>
+            <span class="font-title text-title-md text-espresso tabular-nums">₹249.00</span>
+            <button type="button" class="min-h-[44px] w-full rounded-md bg-secondary text-on-secondary hover:bg-sage-hover font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Add to cart</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 2. Hover (Lift & Shadow) -->
+      <div class="flex flex-col gap-xs">
+        <span class="font-label text-label-sm text-taupe-accessible">2. Hover (Lift &amp; Shadow)</span>
+        <article class="bg-surface rounded-xl border border-terracotta/40 shadow-lg -translate-y-1 overflow-hidden flex flex-col h-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrD4qInVw6qqGlz42Di6o-gfnnKa5BK_xNNDjBK2Vqrk0485fCx4sgfTST14iZmUlq4ZU4RP2uP55VhSt0LpT_H-U-26DTvq4but-D7J7ueLu8-4wg0qHRxhPJUpYhSJPsX2IcF3j9liPDMxMmpVNwtffYpQlm1GZuojFeEeCOfVyUXb7baHD3gbJKBBLskcD3wqQHQfa-HN_CVGoh4YlkJgdlFoy1-u9S3KQrMPlJGTfbGv9w" alt="Classic Masala Dosa" class="aspect-[16/10] w-full object-cover">
+          <div class="p-lg flex flex-col gap-sm flex-1">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-title text-title-md text-espresso truncate">Classic Masala Dosa</h2>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-sage-tint text-on-sage-tint shrink-0">
+                <span class="w-2.5 h-2.5 rounded-sm border border-sage flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-sage"></span></span>
+                <span class="font-label text-label-sm">VEG</span>
+              </span>
+            </div>
+            <p class="font-body text-body-sm text-taupe-accessible line-clamp-2 flex-1">Crisp fermented rice crepe with spiced potato masala &amp; chutneys.</p>
+            <span class="font-title text-title-md text-espresso tabular-nums">₹180.00</span>
+            <button type="button" class="min-h-[44px] w-full rounded-md bg-sage-hover text-on-secondary font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer shadow-sm">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Add to cart</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 3. Pressed (NON-VEG) -->
+      <div class="flex flex-col gap-xs">
+        <span class="font-label text-label-sm text-taupe-accessible">3. Pressed (NON-VEG)</span>
+        <article class="bg-surface rounded-xl border border-border-subtle shadow-sm scale-[0.98] overflow-hidden flex flex-col h-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrALNY20NpPu1PxdO4DRLGYROEnehb2AKTH7QZ-fBsvrc2rN7Uwf9ApMG4WfzH48LJSIl-Yv2popKv2HkSTSDDHRkd8jYXEnAHBXsaOXDkoOJgL_CCOqbm5hbRgl7bpW77UP1R4ao9D5Ra2Lp5Y3Ecw8A7bytUFvEBQ4gjtC91GHCGrYiUwFBM1KBEGW4pe2rbWNt7lq_uexSajTIdDom1YXC-XPB65s3JmkT1pHve7y_XyTuph6crtcU4H8IuLk" alt="Smoked Chicken Croissant" class="aspect-[16/10] w-full object-cover">
+          <div class="p-lg flex flex-col gap-sm flex-1">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-title text-title-md text-espresso truncate">Chicken Keema Toastie</h2>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-brick-red-tint text-on-brick-red-tint shrink-0">
+                <span class="w-2.5 h-2.5 rounded-sm border border-brick-red flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-brick-red"></span></span>
+                <span class="font-label text-label-sm">NON-VEG</span>
+              </span>
+            </div>
+            <p class="font-body text-body-sm text-taupe-accessible line-clamp-2 flex-1">Slow-cooked spiced chicken mince with caramelized onions &amp; mozzarella.</p>
+            <span class="font-title text-title-md text-espresso tabular-nums">₹290.00</span>
+            <button type="button" class="min-h-[44px] w-full rounded-md bg-sage-hover text-on-secondary scale-[0.97] font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Add to cart</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 4. Adding... with Spinner (EGG) -->
+      <div class="flex flex-col gap-xs">
+        <span class="font-label text-label-sm text-taupe-accessible">4. Adding… (EGG)</span>
+        <article class="bg-surface rounded-xl border border-border-subtle shadow-sm overflow-hidden flex flex-col h-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrBHbm41yHkRgHsHuN1kqRPQQt-q_uUN3Lmz7J_EgiT0mfCZwcVzjWAaVK4sFskissUoXDfPtl_mTV6a72ttq8JsUJmvQcMehB-Jio9xC5YzSAY31Ye0nm3L-8CJtRWR0YuqAbp0ea606KdIyU2PjhnXskKK4_vM-v7FjilGIEHt9ZRAancb3eDnj-n3OdTbK47pXMOz_MjkvgvvWoduryz4oekb028NK5zelJumMnzHeYJI_jM_" alt="Masala Omelette Bun" class="aspect-[16/10] w-full object-cover">
+          <div class="p-lg flex flex-col gap-sm flex-1">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-title text-title-md text-espresso truncate">Bombay Egg Brioche</h2>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-amber-tint text-on-amber-tint shrink-0">
+                <span class="w-2.5 h-2.5 rounded-sm border border-amber flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-amber"></span></span>
+                <span class="font-label text-label-sm">EGG</span>
+              </span>
+            </div>
+            <p class="font-body text-body-sm text-taupe-accessible line-clamp-2 flex-1">Fluffy masala omelette folded into toasted butter brioche with green chutney.</p>
+            <span class="font-title text-title-md text-espresso tabular-nums">₹195.00</span>
+            <button type="button" disabled class="min-h-[44px] w-full rounded-md bg-sage/80 text-on-secondary font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-not-allowed">
+              <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+              <span>Adding…</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 5. Added (Sage Check) -->
+      <div class="flex flex-col gap-xs">
+        <span class="font-label text-label-sm text-taupe-accessible">5. Added (Sage Check)</span>
+        <article class="bg-surface rounded-xl border border-sage/40 shadow-sm overflow-hidden flex flex-col h-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrA1JTtLRP4H8dbv0vBM2XbR_2fXDNWBS7JzGE-s9Ij9pPsYGmNJftjsv8Dn7POgNRwKGET5sQrZjUCe64j8gXHbHk5DBZ728LGwv0AjyCK45mcYyMzNqR5LgANw-qYwf1DMjQ63ePfj4S3Dwb4Y0j6P-dQeXTkkk6qd9M4SzIgYVvjUaPZqjjdWzldBdcYa7z8xhbpUsgzDobzODHCK1RT3m8n7p2JSekLTe3fUI600d9IVWXS5" alt="Chikmagalur Cold Brew" class="aspect-[16/10] w-full object-cover">
+          <div class="p-lg flex flex-col gap-sm flex-1">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-title text-title-md text-espresso truncate">Chikmagalur Cold Brew</h2>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-sage-tint text-on-sage-tint shrink-0">
+                <span class="w-2.5 h-2.5 rounded-sm border border-sage flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-sage"></span></span>
+                <span class="font-label text-label-sm">VEG</span>
+              </span>
+            </div>
+            <p class="font-body text-body-sm text-taupe-accessible line-clamp-2 flex-1">18-hour slow-steeped Chikmagalur Arabica over ice with oat milk.</p>
+            <span class="font-title text-title-md text-espresso tabular-nums">₹210.00</span>
+            <button type="button" class="min-h-[44px] w-full rounded-md bg-sage-tint text-on-sage-tint border border-sage/40 font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer">
+              <i data-lucide="check" class="w-4 h-4 text-sage"></i>
+              <span>Added</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 6. Disabled / Sold Out -->
+      <div class="flex flex-col gap-xs">
+        <span class="font-label text-label-sm text-taupe-accessible">6. Disabled / Unavailable</span>
+        <article class="bg-surface rounded-xl border border-border-subtle shadow-sm opacity-75 overflow-hidden flex flex-col h-full">
+          <div class="relative aspect-[16/10] w-full overflow-hidden">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBHbm41yHkRgHsHuN1kqRPQQt-q_uUN3Lmz7J_EgiT0mfCZwcVzjWAaVK4sFskissUoXDfPtl_mTV6a72ttq8JsUJmvQcMehB-Jio9xC5YzSAY31Ye0nm3L-8CJtRWR0YuqAbp0ea606KdIyU2PjhnXskKK4_vM-v7FjilGIEHt9ZRAancb3eDnj-n3OdTbK47pXMOz_MjkvgvvWoduryz4oekb028NK5zelJumMnzHeYJI_jM_" alt="Madras Filter Coffee" class="w-full h-full object-cover grayscale">
+            <span class="absolute top-sm left-sm px-md py-xs rounded-full bg-espresso/85 text-on-primary font-label text-label-sm">Sold out</span>
+          </div>
+          <div class="p-lg flex flex-col gap-sm flex-1">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-title text-title-md text-espresso truncate">Madras Filter Coffee</h2>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-sage-tint text-on-sage-tint shrink-0">
+                <span class="w-2.5 h-2.5 rounded-sm border border-sage flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-sage"></span></span>
+                <span class="font-label text-label-sm">VEG</span>
+              </span>
+            </div>
+            <p class="font-body text-body-sm text-taupe-accessible line-clamp-2 flex-1">Traditional brass-tumbler decoction coffee with frothed A2 milk.</p>
+            <span class="font-title text-title-md text-taupe-accessible tabular-nums">₹90.00</span>
+            <button type="button" disabled class="min-h-[44px] w-full rounded-md bg-border-subtle text-taupe-accessible font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-not-allowed">
+              <span>Unavailable</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 7. Image-Failed Fallback -->
+      <div class="flex flex-col gap-xs">
+        <span class="font-label text-label-sm text-taupe-accessible">7. Image-Failed Fallback</span>
+        <article class="bg-surface rounded-xl border border-border-subtle shadow-sm overflow-hidden flex flex-col h-full">
+          <div class="aspect-[16/10] w-full bg-gradient-to-br from-cream to-surface-warm border-b border-border-subtle flex flex-col items-center justify-center gap-xs">
+            <div class="w-12 h-12 rounded-full bg-surface border border-border-subtle flex items-center justify-center">
+              <i data-lucide="utensils" class="w-5 h-5 text-taupe-accessible" aria-hidden="true"></i>
+            </div>
+            <span class="font-label text-label-sm text-taupe-accessible">Freshly prepared</span>
+          </div>
+          <div class="p-lg flex flex-col gap-sm flex-1">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-title text-title-md text-espresso truncate">Ghee Roast Idli</h2>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-sage-tint text-on-sage-tint shrink-0">
+                <span class="w-2.5 h-2.5 rounded-sm border border-sage flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-sage"></span></span>
+                <span class="font-label text-label-sm">VEG</span>
+              </span>
+            </div>
+            <p class="font-body text-body-sm text-taupe-accessible line-clamp-2 flex-1">Mini button idlis tossed in clarified butter and gun-powder podi.</p>
+            <span class="font-title text-title-md text-espresso tabular-nums">₹145.00</span>
+            <button type="button" class="min-h-[44px] w-full rounded-md bg-secondary text-on-secondary hover:bg-sage-hover font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Add to cart</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <!-- 8. Long-Name Truncation -->
+      <div class="flex flex-col gap-xs">
+        <span class="font-label text-label-sm text-taupe-accessible">8. Long-Name Truncation</span>
+        <article class="bg-surface rounded-xl border border-border-subtle shadow-sm overflow-hidden flex flex-col h-full">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrD4qInVw6qqGlz42Di6o-gfnnKa5BK_xNNDjBK2Vqrk0485fCx4sgfTST14iZmUlq4ZU4RP2uP55VhSt0LpT_H-U-26DTvq4but-D7J7ueLu8-4wg0qHRxhPJUpYhSJPsX2IcF3j9liPDMxMmpVNwtffYpQlm1GZuojFeEeCOfVyUXb7baHD3gbJKBBLskcD3wqQHQfa-HN_CVGoh4YlkJgdlFoy1-u9S3KQrMPlJGTfbGv9w" alt="Artisanal Ghee Podi Mysore Masala Dosa Platter" class="aspect-[16/10] w-full object-cover">
+          <div class="p-lg flex flex-col gap-sm flex-1">
+            <div class="flex items-start justify-between gap-sm">
+              <h2 class="font-title text-title-md text-espresso truncate" title="Artisanal Ghee Podi Mysore Masala Dosa Family Platter">Artisanal Ghee Podi Mysore Masala Dosa Family Platter</h2>
+              <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-sage-tint text-on-sage-tint shrink-0">
+                <span class="w-2.5 h-2.5 rounded-sm border border-sage flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-sage"></span></span>
+                <span class="font-label text-label-sm">VEG</span>
+              </span>
+            </div>
+            <p class="font-body text-body-sm text-taupe-accessible line-clamp-2 flex-1">Fiery Mysore red-garlic chutney spread inside a crisp ghee-roasted dosa served with three signature chutneys.</p>
+            <span class="font-title text-title-md text-espresso tabular-nums">₹265.00</span>
+            <button type="button" class="min-h-[44px] w-full rounded-md bg-secondary text-on-secondary hover:bg-sage-hover font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>Add to cart</span>
+            </button>
+          </div>
+        </article>
+      </div>
+
+    </main>
+  </div>
+
+
+</body></html>

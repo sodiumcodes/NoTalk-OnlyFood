@@ -1,178 +1,185 @@
 "use client";
 
 import { useState } from "react";
-import { getCustomerOrder } from "../lib/api";
+import Dialog from "./Dialog";
+import Icon from "./Icon";
+import StatusBadge from "./StatusBadge";
 import CancelOrderButton from "./CancelOrderButton";
+import { getCustomerOrder } from "../lib/api";
+import { formatPrice, formatOrderWhen, orderTypeLabel } from "../lib/format";
 
-export default function OrderHistoryModal({
-  isOpen,
-  onClose,
-  orders = [],
-  onCancelOrder,
-  isCancelling = false,
-}) {
+// Orders placed from this device: list, detail, loading, error and empty states (design screen I)
+export default function OrderHistoryModal({ isOpen, onClose, orders = [], onCancelOrder, isCancelling = false }) {
+  const [view, setView] = useState("list"); // list | loading | detail | error
   const [selectedOrder, setSelectedOrder] = useState(null);
-  const [loadingOrder, setLoadingOrder] = useState(false);
-  const [fetchError, setFetchError] = useState(null);
+  const [lastRequested, setLastRequested] = useState(null);
 
-  if (!isOpen) return null;
-
-  const handleViewOrder = async (orderSummary) => {
-    setLoadingOrder(true);
-    setFetchError(null);
+  const loadOrder = async (summary) => {
+    setLastRequested(summary);
+    setView("loading");
     try {
-      const fullOrder = await getCustomerOrder(orderSummary.order_id, orderSummary.access_token);
+      const fullOrder = await getCustomerOrder(summary.order_id, summary.access_token);
+      // Keep the token and cafe name from the stored summary so the detail view can cancel
       setSelectedOrder({
         ...fullOrder,
-        cafe_name: fullOrder.cafe_name || orderSummary.cafe_name,
-        access_token: orderSummary.access_token,
+        cafe_name: fullOrder.cafe_name || summary.cafe_name,
+        access_token: summary.access_token,
       });
+      setView("detail");
     } catch (err) {
-      setFetchError("Unable to load order details right now. Please try again.");
-    } finally {
-      setLoadingOrder(false);
+      console.error("Failed to load order", err);
+      setView("error");
     }
   };
 
   const handleCancelFromModal = async (order) => {
-    const updated = await onCancelOrder(order);
+    const updated = await onCancelOrder?.(order);
     if (updated) {
-      setSelectedOrder({ ...updated, access_token: order.access_token });
+      setSelectedOrder((prev) => ({ ...prev, ...updated, access_token: order.access_token }));
     }
   };
 
+  const backToList = () => {
+    setSelectedOrder(null);
+    setView("list");
+  };
+
+  const handleClose = () => {
+    backToList();
+    onClose();
+  };
+
+  const showBack = view !== "list";
+  const title = view === "detail" && selectedOrder ? `Order #${selectedOrder.order_id}` : "My Orders";
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="w-full max-w-md bg-white rounded-xl shadow-xl overflow-hidden flex flex-col max-h-[85vh]">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-200">
-          <h3 className="text-sm font-bold text-gray-900">
-            {selectedOrder ? `Order #${selectedOrder.order_id}` : "My Orders"}
-          </h3>
-          <button
-            type="button"
-            onClick={() => {
-              if (selectedOrder) {
-                setSelectedOrder(null);
-                setFetchError(null);
-              } else {
-                onClose();
-              }
-            }}
-            className="text-gray-400 hover:text-gray-600 text-sm font-semibold p-1"
-          >
-            {selectedOrder ? "← Back" : "✕"}
-          </button>
+    <Dialog isOpen={isOpen} onClose={handleClose} labelledBy="orders-title" className="bg-cream lg:max-w-[480px]">
+      <header className="bg-surface px-lg py-md border-b border-border-subtle flex items-center justify-between gap-sm">
+        <div className="flex items-center gap-sm min-w-0">
+          {showBack && (
+            <button
+              type="button"
+              onClick={backToList}
+              className="min-h-[36px] px-sm -ml-sm rounded-md hover:bg-surface-warm text-espresso font-label text-label-md inline-flex items-center gap-xs cursor-pointer"
+            >
+              <Icon name="arrow-left" className="w-4 h-4" />
+              <span>Back</span>
+            </button>
+          )}
+          <h2 id="orders-title" className="font-headline text-headline-md text-espresso truncate">
+            {title}
+          </h2>
         </div>
+        <button
+          type="button"
+          onClick={handleClose}
+          aria-label="Close My Orders"
+          className="w-[44px] h-[44px] -mr-sm rounded-full hover:bg-surface-warm inline-flex items-center justify-center cursor-pointer shrink-0"
+        >
+          <Icon name="x" className="w-5 h-5" />
+        </button>
+      </header>
 
-        {/* Content */}
-        <div className="p-4 overflow-y-auto flex-1 text-xs">
-          {fetchError && (
-            <div className="mb-3 p-2.5 bg-red-50 text-red-700 rounded-lg border border-red-200">
-              {fetchError}
+      <div className="flex-1 overflow-y-auto min-h-0">
+        {view === "list" && orders.length === 0 && (
+          <div className="p-3xl flex flex-col items-center justify-center text-center gap-md">
+            <div className="w-16 h-16 rounded-full bg-surface border border-border-subtle flex items-center justify-center">
+              <Icon name="receipt" className="w-7 h-7 text-taupe-accessible" strokeWidth={1.75} />
             </div>
-          )}
+            <p className="font-body text-body-md text-taupe-accessible">No recent orders found on this device.</p>
+          </div>
+        )}
 
-          {loadingOrder && (
-            <div className="py-8 text-center text-gray-500">
-              <div className="w-6 h-6 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin mx-auto mb-2" />
-              Loading order details...
-            </div>
-          )}
-
-          {!loadingOrder && selectedOrder && (
-            <div className="space-y-3">
-              <div className="flex justify-between items-center bg-gray-50 p-2.5 rounded-lg border border-gray-200">
-                <div>
-                  {selectedOrder.cafe_name && (
-                    <p className="text-[11px] font-bold text-indigo-700 mb-0.5">{selectedOrder.cafe_name}</p>
-                  )}
-                  <span className="font-semibold text-gray-800">
-                    {selectedOrder.order_type === "dine_in"
-                      ? `Dine-In (Table ${selectedOrder.table_number || "N/A"})`
-                      : `Takeaway (${selectedOrder.contact || "N/A"})`}
+        {view === "list" && orders.length > 0 && (
+          <div className="p-lg flex flex-col gap-md">
+            {orders.map((ord) => (
+              <button
+                type="button"
+                key={ord.order_id}
+                onClick={() => loadOrder(ord)}
+                className="text-left bg-surface rounded-xl border border-border-subtle p-lg shadow-sm hover:border-terracotta/40 hover:shadow-md cursor-pointer flex flex-col gap-sm transition-all duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
+              >
+                <div className="flex items-start justify-between gap-sm">
+                  <div className="min-w-0 flex flex-col">
+                    <h3 className="font-title text-title-md text-espresso">Order #{ord.order_id}</h3>
+                    {ord.cafe_name && <span className="font-label text-label-sm text-primary truncate">{ord.cafe_name}</span>}
+                  </div>
+                  <span className="font-title text-title-md text-espresso tabular-nums">{formatPrice(ord.total)}</span>
+                </div>
+                <div className="flex items-center justify-between pt-sm border-t border-border-subtle gap-sm">
+                  <span className="font-body text-body-sm text-taupe-accessible tabular-nums">
+                    {ord.order_type === "dine_in" ? "Dine-In" : "Takeaway"} • {formatOrderWhen(ord.created_at)}
                   </span>
-                  <p className="text-[10px] text-gray-500 mt-0.5">
-                    Status:{" "}
-                    <span
-                      className={`font-semibold capitalize ${
-                        selectedOrder.status === "cancelled" ? "text-red-600" : "text-indigo-600"
-                      }`}
-                    >
-                      {selectedOrder.status === "cancelled" ? "Cancelled" : selectedOrder.status}
-                    </span>
-                  </p>
+                  <span className="font-label text-label-sm text-primary">View details →</span>
                 </div>
-                <span className="font-bold text-sm text-gray-900">₹{Number(selectedOrder.total).toFixed(2)}</span>
-              </div>
+              </button>
+            ))}
+          </div>
+        )}
 
-              <div className="border border-gray-200 rounded-lg p-2.5 space-y-1.5 divide-y divide-gray-100">
-                <h4 className="text-[11px] font-bold text-gray-700 uppercase tracking-wider">Items</h4>
-                {selectedOrder.items?.map((item, idx) => (
-                  <div key={idx} className="pt-1.5 flex justify-between items-start">
-                    <div>
-                      <span className="font-medium text-gray-800">{item.quantity}x {item.item_name}</span>
-                      {item.special_request && (
-                        <p className="text-[10px] text-gray-500 italic">"{item.special_request}"</p>
-                      )}
-                    </div>
-                    <span className="font-semibold text-gray-700">₹{Number(item.line_total).toFixed(2)}</span>
-                  </div>
-                ))}
-              </div>
-              {selectedOrder.status === "placed" && (
-                <div className="pt-1">
-                  <CancelOrderButton
-                    order={selectedOrder}
-                    onConfirmCancel={handleCancelFromModal}
-                    isCancelling={isCancelling}
-                  />
-                </div>
-              )}
+        {view === "loading" && (
+          <div className="p-3xl flex flex-col items-center justify-center text-center gap-md" role="status">
+            <Icon name="loader" className="w-8 h-8 text-terracotta animate-spin" />
+            <p className="font-body text-body-md text-taupe-accessible">Loading order details…</p>
+          </div>
+        )}
+
+        {view === "error" && (
+          <div className="p-lg flex flex-col gap-lg">
+            <div role="alert" className="rounded-xl border border-brick-red/30 bg-brick-red-tint p-lg flex items-start gap-md text-on-brick-red-tint">
+              <Icon name="alert-circle" className="w-5 h-5 text-brick-red shrink-0 mt-0.5" />
+              <p className="font-body text-body-md">Unable to load order details right now. Please try again.</p>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={() => lastRequested && loadOrder(lastRequested)}
+              className="min-h-[44px] w-full rounded-md bg-terracotta text-on-primary hover:bg-terracotta-hover font-label text-label-lg cursor-pointer transition-colors duration-state-change"
+            >
+              Retry
+            </button>
+          </div>
+        )}
 
-          {!loadingOrder && !selectedOrder && orders.length === 0 && (
-            <div className="py-8 text-center text-gray-400">
-              No recent orders found on this device.
+        {view === "detail" && selectedOrder && (
+          <div className="p-lg flex flex-col gap-lg">
+            <div className="bg-surface rounded-xl border border-border-subtle p-lg shadow-sm flex items-start justify-between gap-sm">
+              <div>
+                <h3 className="font-headline text-title-lg text-espresso">Order #{selectedOrder.order_id}</h3>
+                {selectedOrder.cafe_name && (
+                  <p className="font-label text-label-sm text-primary">{selectedOrder.cafe_name}</p>
+                )}
+                <p className="font-body text-body-sm text-taupe-accessible">{orderTypeLabel(selectedOrder)}</p>
+              </div>
+              <StatusBadge status={selectedOrder.status} />
             </div>
-          )}
 
-          {!loadingOrder && !selectedOrder && orders.length > 0 && (
-            <div className="space-y-2">
-              {orders.map((ord) => (
-                <div
-                  key={ord.order_id}
-                  onClick={() => handleViewOrder(ord)}
-                  className="p-3 border border-gray-200 rounded-lg hover:border-indigo-400 hover:bg-indigo-50/30 cursor-pointer transition-colors flex justify-between items-center"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-gray-800">Order #{ord.order_id}</span>
-                      {ord.cafe_name && (
-                        <span className="text-[11px] font-medium text-indigo-700">{ord.cafe_name}</span>
-                      )}
-                      {ord.status === "cancelled" && (
-                        <span className="px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[10px] font-semibold">
-                          Cancelled
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-[10px] text-gray-500 mt-0.5">
-                      {ord.order_type === "dine_in" ? "Dine-In" : "Takeaway"} •{" "}
-                      {new Date(ord.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    </div>
+            <div className="bg-surface rounded-xl border border-border-subtle p-lg shadow-sm flex flex-col gap-md">
+              <h4 className="font-label text-label-md text-taupe-accessible">Items</h4>
+              {(selectedOrder.items || []).map((item, idx) => (
+                <div key={idx} className="flex justify-between items-start gap-sm pb-sm border-b border-border-subtle">
+                  <div className="min-w-0">
+                    <p className="font-title text-title-md text-espresso">
+                      {item.quantity}x {item.item_name}
+                    </p>
+                    {item.special_request && (
+                      <p className="font-body text-body-sm italic text-taupe-accessible">“{item.special_request}”</p>
+                    )}
                   </div>
-                  <div className="text-right">
-                    <div className="font-bold text-gray-900">₹{Number(ord.total).toFixed(2)}</div>
-                    <span className="text-[10px] text-indigo-600 font-medium">View details →</span>
-                  </div>
+                  <span className="font-title text-title-md text-espresso tabular-nums whitespace-nowrap">{formatPrice(item.line_total)}</span>
                 </div>
               ))}
+              <div className="flex justify-between items-center pt-xs">
+                <span className="font-title text-title-md text-espresso">Total</span>
+                <span className="font-title text-title-lg text-espresso tabular-nums">{formatPrice(selectedOrder.total)}</span>
+              </div>
             </div>
-          )}
-        </div>
+
+            {selectedOrder.status === "placed" && onCancelOrder && (
+              <CancelOrderButton order={selectedOrder} onConfirmCancel={handleCancelFromModal} isCancelling={isCancelling} />
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 }

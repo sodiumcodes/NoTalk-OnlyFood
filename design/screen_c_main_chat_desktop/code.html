@@ -1,0 +1,323 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Roast &amp; Co. — Cafe Assistant (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cream': '#FAF6F0',
+        'surface': '#FFFFFF',
+        'on-surface': '#2B1D14',
+        'surface-warm': '#F5EFE6',
+        'surface-elevated': '#FFFFFF',
+        'espresso': '#2B1D14',
+        'taupe': '#8A7A6B',
+        'taupe-accessible': '#6A5C4E',
+        'border-subtle': '#EADFD2',
+        'terracotta': '#C8663A',
+        'terracotta-hover': '#B05729',
+        'terracotta-tint': '#FFEDE7',
+        'on-terracotta-tint': '#591D00',
+        'sage': '#5E8C61',
+        'sage-hover': '#4C754F',
+        'sage-tint': '#E8F3E9',
+        'on-sage-tint': '#0A3816',
+        'amber': '#E7A33B',
+        'amber-tint': '#FFF4E0',
+        'on-amber-tint': '#452B00',
+        'brick-red': '#C0392B',
+        'brick-red-hover': '#A22D21',
+        'brick-red-tint': '#FDEDEB',
+        'on-brick-red-tint': '#690001',
+        'primary': '#9B441B',
+        'on-primary': '#FFFFFF',
+        'secondary': '#3C6840',
+        'on-secondary': '#FFFFFF',
+        'error': '#B02D21',
+        'on-error': '#FFFFFF',
+        'scrim': '#2B1D14',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-cream text-espresso font-body min-h-[1024px]" data-stitch-vh="min-h-[1024px]===min-h-screen">
+  <!-- Centered max-w-[1024px] Desktop Container -->
+  <div class="min-h-[1024px] max-w-[1024px] mx-auto px-xl py-xl flex flex-col gap-lg" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Sticky Frosted Header -->
+    <header class="sticky top-lg z-30 bg-surface/90 backdrop-blur-md rounded-xl border border-border-subtle px-xl py-md shadow-sm flex items-center justify-between gap-lg">
+      <div class="flex items-center gap-md">
+        <div class="w-10 h-10 rounded-xl bg-terracotta-tint flex items-center justify-center">
+          <i data-lucide="coffee" class="w-5 h-5 text-terracotta" aria-hidden="true"></i>
+        </div>
+        <div>
+          <button type="button" class="flex items-center gap-xs text-left cursor-pointer">
+            <span data-design-text-token="title-lg" class="font-headline text-title-lg text-espresso">Roast &amp; Co. Indiranagar</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 text-taupe-accessible" aria-hidden="true"></i>
+          </button>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible">Filter coffee, crisp dosas &amp; artisanal bakes</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-md">
+        <button type="button" class="min-h-[44px] px-lg py-sm rounded-full bg-surface-warm border border-border-subtle hover:bg-border-subtle/50 text-espresso inline-flex items-center gap-sm cursor-pointer transition-colors duration-state-change">
+          <i data-lucide="receipt" class="w-4 h-4 text-terracotta" aria-hidden="true"></i>
+          <span data-design-text-token="label-md" class="font-label text-label-md">My Orders</span>
+          <span class="px-2 py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm tabular-nums">2</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 2-Column Split: Fluid Chat Left + 320px Persistent Cart Sidebar Right -->
+    <div class="grid grid-cols-[1fr_320px] gap-xl items-start flex-1">
+
+      <!-- Left: Chat Column -->
+      <main class="bg-surface rounded-xl border border-border-subtle shadow-sm flex flex-col overflow-hidden">
+        <div class="p-xl flex flex-col gap-lg">
+
+          <!-- Welcome Card -->
+          <section class="bg-cream rounded-xl border border-border-subtle p-lg flex flex-col gap-md">
+            <div>
+              <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-espresso">Roast &amp; Co. Indiranagar</h1>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-taupe-accessible">Ask what you would like to eat or drink today.</p>
+            </div>
+            <div class="flex flex-wrap gap-sm">
+              <button type="button" class="min-h-[36px] px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso hover:bg-terracotta-tint font-label text-label-md cursor-pointer">Show vegetarian dishes</button>
+              <button type="button" class="min-h-[36px] px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso hover:bg-terracotta-tint font-label text-label-md cursor-pointer">Something spicy</button>
+              <button type="button" class="min-h-[36px] px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso hover:bg-terracotta-tint font-label text-label-md cursor-pointer">Recommend a drink</button>
+              <button type="button" class="min-h-[36px] px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso hover:bg-terracotta-tint font-label text-label-md cursor-pointer">What&#39;s popular?</button>
+            </div>
+          </section>
+
+          <!-- User Message -->
+          <div class="flex flex-col items-end gap-xs">
+            <div class="max-w-[75%] bg-primary text-on-primary rounded-xl rounded-br-sm px-lg py-md shadow-sm">
+              <p data-design-text-token="body-md" class="font-body text-body-md">We&#39;d love two vegetarian mains and something cold to drink!</p>
+            </div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-taupe-accessible tabular-nums">2:12 PM</span>
+          </div>
+
+          <!-- Assistant Message + 2-Column Suggestion Grid -->
+          <div class="flex flex-col items-start gap-md">
+            <div class="flex items-end gap-sm max-w-[85%]">
+              <div class="w-8 h-8 rounded-full bg-espresso text-on-primary flex items-center justify-center shrink-0">
+                <i data-lucide="bot" class="w-4 h-4" aria-hidden="true"></i>
+              </div>
+              <div class="bg-cream rounded-xl rounded-bl-sm border border-border-subtle px-lg py-md flex flex-col gap-sm">
+                <p data-design-text-token="body-md" class="font-body text-body-md text-espresso">
+                  Great choices! Our Masala Dosa and Grilled Paneer Tikka Sandwich are both freshly made, and the Cold Brew pairs wonderfully.
+                </p>
+                <div class="rounded-md bg-amber-tint border border-amber/30 px-md py-sm flex items-start gap-sm text-on-amber-tint">
+                  <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true"></i>
+                  <span data-design-text-token="body-sm" class="font-body text-body-sm">Allergen note: Paneer sandwich contains dairy &amp; gluten.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- 2-Column Suggestion Cards Grid (Desktop) -->
+            <div class="grid grid-cols-2 gap-lg w-full pl-2xl">
+              <article class="bg-surface rounded-xl border border-border-subtle shadow-sm hover:shadow-md transition-shadow duration-state-change overflow-hidden flex flex-col">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrD4qInVw6qqGlz42Di6o-gfnnKa5BK_xNNDjBK2Vqrk0485fCx4sgfTST14iZmUlq4ZU4RP2uP55VhSt0LpT_H-U-26DTvq4but-D7J7ueLu8-4wg0qHRxhPJUpYhSJPsX2IcF3j9liPDMxMmpVNwtffYpQlm1GZuojFeEeCOfVyUXb7baHD3gbJKBBLskcD3wqQHQfa-HN_CVGoh4YlkJgdlFoy1-u9S3KQrMPlJGTfbGv9w" alt="Classic Masala Dosa" class="aspect-[16/10] w-full object-cover">
+                <div class="p-lg flex flex-col gap-sm flex-1">
+                  <div class="flex items-start justify-between gap-sm">
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-espresso truncate">Classic Masala Dosa</h3>
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-sage-tint text-on-sage-tint shrink-0">
+                      <span class="w-2.5 h-2.5 rounded-sm border border-sage flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-sage"></span></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">VEG</span>
+                    </span>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible line-clamp-2 flex-1">Crisp rice crepe with spiced potato masala, coconut chutney &amp; sambar.</p>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-espresso tabular-nums">₹180.00</span>
+                  <button type="button" class="min-h-[44px] w-full rounded-md bg-secondary text-on-secondary hover:bg-sage-hover font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer">
+                    <i data-lucide="plus" class="w-4 h-4" aria-hidden="true"></i>
+                    <span>Add to cart</span>
+                  </button>
+                </div>
+              </article>
+
+              <article class="bg-surface rounded-xl border border-border-subtle shadow-sm hover:shadow-md transition-shadow duration-state-change overflow-hidden flex flex-col">
+                <img src="https://lh3.googleusercontent.com/aida/ALJJyrALNY20NpPu1PxdO4DRLGYROEnehb2AKTH7QZ-fBsvrc2rN7Uwf9ApMG4WfzH48LJSIl-Yv2popKv2HkSTSDDHRkd8jYXEnAHBXsaOXDkoOJgL_CCOqbm5hbRgl7bpW77UP1R4ao9D5Ra2Lp5Y3Ecw8A7bytUFvEBQ4gjtC91GHCGrYiUwFBM1KBEGW4pe2rbWNt7lq_uexSajTIdDom1YXC-XPB65s3JmkT1pHve7y_XyTuph6crtcU4H8IuLk" alt="Paneer Tikka Grilled Sandwich" class="aspect-[16/10] w-full object-cover">
+                <div class="p-lg flex flex-col gap-sm flex-1">
+                  <div class="flex items-start justify-between gap-sm">
+                    <h3 data-design-text-token="title-md" class="font-title text-title-md text-espresso truncate">Paneer Tikka Sandwich</h3>
+                    <span class="inline-flex items-center gap-xs px-sm py-xs rounded-full bg-sage-tint text-on-sage-tint shrink-0">
+                      <span class="w-2.5 h-2.5 rounded-sm border border-sage flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-sage"></span></span>
+                      <span data-design-text-token="label-sm" class="font-label text-label-sm">VEG</span>
+                    </span>
+                  </div>
+                  <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible line-clamp-2 flex-1">Char-grilled spiced paneer, cheddar &amp; mint chutney on sourdough.</p>
+                  <span data-design-text-token="title-md" class="font-title text-title-md text-espresso tabular-nums">₹249.00</span>
+                  <button type="button" class="min-h-[44px] w-full rounded-md bg-sage-tint text-on-sage-tint border border-sage/30 font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer">
+                    <i data-lucide="check" class="w-4 h-4 text-sage" aria-hidden="true"></i>
+                    <span>Added to cart</span>
+                  </button>
+                </div>
+              </article>
+            </div>
+
+            <!-- Single-select Dietary Quick Reply -->
+            <div class="pl-2xl flex flex-col gap-xs">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-taupe-accessible">Dietary preference:</span>
+              <div class="flex flex-wrap gap-sm">
+                <button type="button" class="min-h-[36px] px-md py-xs rounded-full bg-primary text-on-primary font-label text-label-md cursor-pointer">Vegetarian</button>
+                <button type="button" class="min-h-[36px] px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso font-label text-label-md cursor-pointer">Non-Vegetarian</button>
+                <button type="button" class="min-h-[36px] px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso font-label text-label-md cursor-pointer">Eggetarian</button>
+                <button type="button" class="min-h-[36px] px-md py-xs rounded-full bg-surface border border-border-subtle text-espresso font-label text-label-md cursor-pointer">No preference</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Active Filters + Input Bar -->
+        <div class="border-t border-border-subtle bg-surface-warm/50 px-xl py-md flex flex-col gap-sm">
+          <div class="flex items-center gap-sm flex-wrap">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-taupe-accessible">Active Filters:</span>
+            <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-terracotta-tint text-on-terracotta-tint border border-terracotta/25">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">Vegetarian</span>
+              <button type="button" aria-label="Remove Vegetarian filter" class="w-4 h-4 rounded-full inline-flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-3 h-3"></i></button>
+            </span>
+            <span class="inline-flex items-center gap-xs px-md py-xs rounded-full bg-amber-tint text-on-amber-tint border border-amber/40">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm">No Nuts</span>
+              <button type="button" aria-label="Remove No Nuts filter" class="w-4 h-4 rounded-full inline-flex items-center justify-center cursor-pointer"><i data-lucide="x" class="w-3 h-3"></i></button>
+            </span>
+          </div>
+          <div class="flex items-center gap-sm">
+            <input type="text" maxlength="500" placeholder="Message cafe bot…" aria-label="Message cafe bot" class="flex-1 min-h-[44px] rounded-full border border-border-subtle bg-surface px-lg py-sm font-body text-body-md text-espresso placeholder:text-taupe focus:border-terracotta focus:ring-2 focus:ring-terracotta/25 focus:outline-none">
+            <button type="button" aria-label="Send message" class="w-[44px] h-[44px] rounded-full bg-primary text-on-primary hover:bg-terracotta-hover inline-flex items-center justify-center shrink-0 shadow-sm cursor-pointer">
+              <i data-lucide="arrow-up" class="w-5 h-5" aria-hidden="true"></i>
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right: Persistent 320px Cart Sidebar -->
+      <aside class="w-[320px] bg-surface rounded-xl border border-border-subtle shadow-sm p-lg flex flex-col gap-lg sticky top-24">
+        <div class="flex items-center justify-between border-b border-border-subtle pb-md">
+          <h2 data-design-text-token="title-lg" class="font-headline text-title-lg text-espresso">Your Cart</h2>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm px-md py-xs rounded-full bg-surface-warm text-espresso tabular-nums">3 items</span>
+        </div>
+
+        <div class="flex flex-col gap-md divide-y divide-border-subtle">
+          <!-- Cart Item 1 -->
+          <div class="flex flex-col gap-sm pt-xs">
+            <div class="flex items-start justify-between gap-sm">
+              <div>
+                <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-espresso">Classic Masala Dosa</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible tabular-nums">₹180.00 each</p>
+              </div>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-espresso tabular-nums">₹360.00</span>
+            </div>
+            <input type="text" placeholder="Special request (e.g. less spicy)…" value="Extra crispy, chutney on side" class="w-full min-h-[36px] rounded-md border border-border-subtle bg-cream px-md py-xs font-body text-body-sm text-espresso placeholder:text-taupe">
+            <div class="flex items-center justify-between">
+              <button type="button" class="text-label-sm font-label text-brick-red hover:underline cursor-pointer">Remove</button>
+              <div class="inline-flex items-center rounded-full border border-border-subtle bg-surface-warm p-0.5">
+                <button type="button" aria-label="Decrease quantity" class="w-7 h-7 rounded-full hover:bg-surface inline-flex items-center justify-center text-espresso cursor-pointer"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>
+                <span class="w-8 text-center font-label text-label-md tabular-nums">2</span>
+                <button type="button" aria-label="Increase quantity" class="w-7 h-7 rounded-full hover:bg-surface inline-flex items-center justify-center text-espresso cursor-pointer"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Cart Item 2 -->
+          <div class="flex flex-col gap-sm pt-md">
+            <div class="flex items-start justify-between gap-sm">
+              <div>
+                <h3 data-design-text-token="label-lg" class="font-label text-label-lg text-espresso">Filter Coffee</h3>
+                <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible tabular-nums">₹90.00 each</p>
+              </div>
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-espresso tabular-nums">₹90.00</span>
+            </div>
+            <input type="text" placeholder="Special request (e.g. less spicy)…" class="w-full min-h-[36px] rounded-md border border-border-subtle bg-cream px-md py-xs font-body text-body-sm text-espresso placeholder:text-taupe">
+            <div class="flex items-center justify-between">
+              <button type="button" class="text-label-sm font-label text-brick-red hover:underline cursor-pointer">Remove</button>
+              <div class="inline-flex items-center rounded-full border border-border-subtle bg-surface-warm p-0.5">
+                <button type="button" disabled aria-label="Decrease quantity" class="w-7 h-7 rounded-full opacity-40 cursor-not-allowed inline-flex items-center justify-center text-taupe-accessible"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>
+                <span class="w-8 text-center font-label text-label-md tabular-nums">1</span>
+                <button type="button" aria-label="Increase quantity" class="w-7 h-7 rounded-full hover:bg-surface inline-flex items-center justify-center text-espresso cursor-pointer"><i data-lucide="plus" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="border-t border-border-subtle pt-md flex flex-col gap-md">
+          <div class="flex items-center justify-between">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-taupe-accessible">Order Total</span>
+            <span data-design-text-token="title-lg" class="font-title text-title-lg text-espresso tabular-nums">₹450.00</span>
+          </div>
+          <button type="button" class="min-h-[44px] w-full rounded-md bg-primary text-on-primary hover:bg-terracotta-hover font-label text-label-lg shadow-sm cursor-pointer transition-colors duration-state-change">
+            Review &amp; Order
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+
+</body></html>

@@ -1,74 +1,92 @@
 "use client";
 
-// Confirmation screen presented upon order placement, locking the session
-export default function OrderConfirmation({ order, notice = null, onReset }) {
+import Icon from "./Icon";
+import CancelOrderButton from "./CancelOrderButton";
+import { formatPrice, orderTypeLabel } from "../lib/format";
+
+// Order placed screen with payment note and receipt-style summary (design screen G)
+export default function OrderConfirmation({ order, notice = null, onReset, onCancelOrder, isCancelling = false }) {
   const items = order.items || [];
   const isCancelled = order.status === "cancelled";
 
   return (
-    <div className="flex-1 flex flex-col items-center justify-center p-6 bg-white max-w-md mx-auto text-center overflow-y-auto">
-      {/* Status badge */}
-      <div
-        className={`w-12 h-12 rounded-full flex items-center justify-center text-xl mb-3 ${
-          isCancelled ? "bg-red-100 text-red-600" : "bg-emerald-100 text-emerald-600"
-        }`}
-      >
-        {isCancelled ? "✕" : "✓"}
-      </div>
-      <h2 className="text-xl font-bold text-gray-900">
-        {isCancelled ? "Order Cancelled" : "Order Confirmed!"}
-      </h2>
-      <p className="text-xs text-gray-500 mt-0.5">
-        Order #{order.order_id} • {order.order_type === "dine_in" ? `Table ${order.table_number}` : `Takeaway (${order.contact})`}
-      </p>
-
-      {/* Chat-voice status notice (e.g. cancellation confirmation or error) */}
-      {notice && (
-        <div
-          className={`my-3 w-full p-3 rounded-lg text-xs text-left border ${
-            isCancelled
-              ? "bg-gray-50 border-gray-200 text-gray-700"
-              : "bg-amber-50 border-amber-200 text-amber-800"
-          }`}
-        >
-          {notice}
-        </div>
-      )}
-
-      {/* Bill & payment QR notice when active */}
-      {!isCancelled && (
-        <div className="my-4 p-3 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-800 text-left">
-          <strong>Payment Note:</strong> Our staff will share the final bill and payment QR with you at your table or counter.
-        </div>
-      )}
-
-      {/* Receipt itemization */}
-      <div className="w-full bg-gray-50 border border-gray-200 rounded-lg p-3 text-left mb-4">
-        <h4 className="text-xs font-semibold text-gray-700 uppercase tracking-wider mb-2">Order Summary</h4>
-        <div className="space-y-1.5 divide-y divide-gray-200 text-xs">
-          {items.map((i, idx) => (
-            <div key={idx} className="pt-1.5 flex justify-between">
-              <div>
-                <span className="font-medium text-gray-800">{i.quantity}x {i.item_name}</span>
-                {i.special_request && <p className="text-[10px] text-gray-500 italic">"{i.special_request}"</p>}
-              </div>
-              <span className="font-semibold text-gray-700">₹{Number(i.line_total).toFixed(2)}</span>
+    <div className="flex-1 overflow-y-auto">
+      <div className="max-w-[440px] mx-auto px-lg py-xl lg:py-2xl flex flex-col gap-lg">
+        <div className="flex flex-col items-center text-center gap-sm pt-sm animate-rise-in">
+          {isCancelled ? (
+            <div className="w-16 h-16 rounded-full bg-brick-red-tint border-2 border-brick-red flex items-center justify-center shadow-sm">
+              <Icon name="x" className="w-8 h-8 text-brick-red" strokeWidth={2.5} />
             </div>
-          ))}
+          ) : (
+            <div className="w-16 h-16 rounded-full bg-sage-tint border-2 border-sage flex items-center justify-center shadow-sm">
+              <Icon name="check" className="w-8 h-8 text-sage" strokeWidth={2.5} />
+            </div>
+          )}
+          <h2 className="font-headline text-headline-lg text-espresso">{isCancelled ? "Order Cancelled" : "Order Confirmed!"}</h2>
+          <p className="font-label text-label-lg text-taupe-accessible tabular-nums">
+            Order #{order.order_id} • {orderTypeLabel(order).replace("Dine-In • ", "")}
+          </p>
         </div>
-        <div className="mt-3 pt-2 border-t border-gray-300 flex justify-between text-sm font-bold text-gray-900">
-          <span>Total</span>
-          <span>₹{Number(order.total).toFixed(2)}</span>
-        </div>
-      </div>
 
-      <button
-        type="button"
-        onClick={onReset}
-        className="w-full py-2.5 px-4 bg-gray-900 hover:bg-black text-white text-xs font-semibold rounded-lg transition-colors"
-      >
-        Start New Order
-      </button>
+        {notice && (
+          <div
+            role="status"
+            className={`rounded-xl border p-lg font-body text-body-sm ${
+              isCancelled ? "border-border-subtle bg-surface-warm text-espresso" : "border-amber/40 bg-amber-tint text-on-amber-tint"
+            }`}
+          >
+            {notice}
+          </div>
+        )}
+
+        {!isCancelled && (
+        <div className="rounded-xl border border-amber/40 bg-amber-tint p-lg flex items-start gap-md text-on-amber-tint">
+          <Icon name="wallet" className="w-5 h-5 shrink-0 mt-0.5" />
+          <p className="font-body text-body-sm">
+            <strong className="font-label font-semibold">Payment Note:</strong> Our staff will share the final bill and payment QR
+            with you at your table or counter.
+          </p>
+        </div>
+        )}
+
+        <section className="bg-surface rounded-xl border border-border-subtle shadow-sm overflow-hidden">
+          <div className="p-lg border-b-2 border-dashed border-border-subtle flex items-center justify-between">
+            <span className="font-label text-label-md text-taupe-accessible">Order Summary</span>
+            <span className="font-mono text-mono-md text-espresso">#{order.order_id}</span>
+          </div>
+          <div className="p-lg flex flex-col gap-md">
+            {items.map((i, idx) => (
+              <div key={idx} className="flex items-start justify-between gap-sm">
+                <div className="min-w-0">
+                  <p className="font-title text-title-md text-espresso">
+                    {i.quantity}x {i.item_name}
+                  </p>
+                  {i.special_request && (
+                    <p className="font-body text-body-sm italic text-taupe-accessible">“{i.special_request}”</p>
+                  )}
+                </div>
+                <span className="font-title text-title-md text-espresso tabular-nums whitespace-nowrap">{formatPrice(i.line_total)}</span>
+              </div>
+            ))}
+            <div className="border-t-2 border-dashed border-border-subtle pt-md flex items-center justify-between">
+              <span className="font-title text-title-lg text-espresso">Total</span>
+              <span className="font-title text-title-lg text-espresso tabular-nums">{formatPrice(order.total)}</span>
+            </div>
+          </div>
+        </section>
+
+        {!isCancelled && onCancelOrder && (
+          <CancelOrderButton order={order} onConfirmCancel={onCancelOrder} isCancelling={isCancelling} />
+        )}
+
+        <button
+          type="button"
+          onClick={onReset}
+          className="min-h-[48px] w-full rounded-md bg-espresso text-on-primary hover:opacity-90 font-label text-label-lg shadow-sm cursor-pointer transition-opacity duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-espresso focus-visible:ring-offset-2"
+        >
+          Start New Order
+        </button>
+      </div>
     </div>
   );
 }

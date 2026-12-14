@@ -1,74 +1,80 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Icon from "./Icon";
+import { formatPrice } from "../lib/format";
 
-// Line item row with quantity stepper and inline special request input
+// Cart line with special-request field, remove link and quantity stepper (backend totals only)
 export default function CartItem({ item, onUpdate, onRemove, disabled }) {
   const [note, setNote] = useState(item.special_request || "");
 
-  // Keep local input in sync when server state updates (e.g. after 409 refresh or clearing).
+  // Keep the field in step when the server copy changes (e.g. after a stale-cart refresh)
   useEffect(() => {
     setNote(item.special_request || "");
   }, [item.special_request]);
 
-  // Commit special request text changes to the backend
   const handleSaveNote = () => {
     if (note !== (item.special_request || "")) {
       onUpdate(item.item_id, item.quantity, note);
     }
   };
 
+  const stepBtn =
+    "w-8 h-8 lg:w-7 lg:h-7 rounded-full inline-flex items-center justify-center text-espresso hover:bg-surface disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent cursor-pointer transition-colors duration-state-change";
+
   return (
-    <div className="py-3 border-b border-gray-100 last:border-0">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex-1 min-w-0">
-          <h5 className="text-sm font-medium text-gray-900 truncate">{item.name}</h5>
-          <span className="text-xs text-gray-500">₹{Number(item.unit_price).toFixed(2)} each</span>
+    <div className="flex flex-col gap-sm py-md first:pt-0 last:pb-0 border-b border-border-subtle last:border-0">
+      <div className="flex items-start justify-between gap-sm">
+        <div className="min-w-0">
+          <h3 className="font-title text-title-md lg:font-label lg:text-label-lg text-espresso">{item.name}</h3>
+          <p className="font-body text-body-sm text-taupe-accessible tabular-nums">{formatPrice(item.unit_price)} each</p>
         </div>
-        <span className="text-sm font-semibold text-gray-900 whitespace-nowrap">₹{Number(item.line_total).toFixed(2)}</span>
+        <span className="font-title text-title-md lg:font-label lg:text-label-lg text-espresso tabular-nums whitespace-nowrap">
+          {formatPrice(item.line_total)}
+        </span>
       </div>
 
-      {/* Special cooking request field */}
-      <div className="mt-1.5 flex items-center gap-1.5">
-        <input
-          type="text"
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          onBlur={handleSaveNote}
-          onKeyDown={(e) => e.key === "Enter" && handleSaveNote()}
-          placeholder="Special request (e.g. less spicy)..."
-          disabled={disabled}
-          className="flex-1 text-xs px-2 py-1 bg-gray-50 border border-gray-200 rounded focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
-        />
-      </div>
+      <input
+        type="text"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
+        onBlur={handleSaveNote}
+        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        placeholder="Special request (e.g. less spicy)…"
+        aria-label={`Special request for ${item.name}`}
+        maxLength={255}
+        disabled={disabled}
+        className="w-full min-h-[40px] lg:min-h-[36px] rounded-md border border-border-subtle bg-cream px-md py-xs font-body text-body-sm text-espresso placeholder:text-taupe focus:border-terracotta focus:ring-2 focus:ring-terracotta/25 focus:outline-none disabled:opacity-60"
+      />
 
-      {/* Stepper and remove control */}
-      <div className="mt-2 flex items-center justify-between text-xs">
+      <div className="flex items-center justify-between">
         <button
           type="button"
           onClick={() => onRemove(item.item_id)}
           disabled={disabled}
-          className="text-red-600 hover:text-red-700 disabled:opacity-50"
+          className="min-h-[36px] px-sm -ml-sm font-label text-label-md lg:text-label-sm text-brick-red hover:underline disabled:opacity-50 cursor-pointer"
         >
           Remove
         </button>
-        <div className="flex items-center space-x-2 border border-gray-200 rounded bg-white">
+        <div className="inline-flex items-center rounded-full border border-border-subtle bg-surface-warm p-1 lg:p-0.5">
           <button
             type="button"
+            aria-label="Decrease quantity"
             onClick={() => onUpdate(item.item_id, item.quantity - 1, item.special_request)}
             disabled={disabled || item.quantity <= 1}
-            className="px-2 py-0.5 text-gray-600 hover:bg-gray-100 disabled:opacity-40"
+            className={stepBtn}
           >
-            -
+            <Icon name="minus" className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
           </button>
-          <span className="px-1 text-xs font-semibold text-gray-800">{item.quantity}</span>
+          <span className="w-8 text-center font-label text-label-md tabular-nums">{item.quantity}</span>
           <button
             type="button"
+            aria-label="Increase quantity"
             onClick={() => onUpdate(item.item_id, item.quantity + 1, item.special_request)}
             disabled={disabled}
-            className="px-2 py-0.5 text-gray-600 hover:bg-gray-100 disabled:opacity-40"
+            className={stepBtn}
           >
-            +
+            <Icon name="plus" className="w-4 h-4 lg:w-3.5 lg:h-3.5" />
           </button>
         </div>
       </div>

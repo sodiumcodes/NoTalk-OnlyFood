@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Dialog from "./Dialog";
+import Icon from "./Icon";
 import { useOrderCountdown } from "../hooks/useOrderCountdown";
 
+// Cancel button with a live countdown of the cancel window, plus a confirm step (design screen H)
 export default function CancelOrderButton({ order, onConfirmCancel, isCancelling = false }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const { remainingSeconds, canCancel, formattedTime, accessibleLabel } = useOrderCountdown(order);
@@ -16,6 +19,10 @@ export default function CancelOrderButton({ order, onConfirmCancel, isCancelling
     setConfirmOpen(false);
   };
 
+  const closeConfirm = () => {
+    if (!isCancelling) setConfirmOpen(false);
+  };
+
   return (
     <>
       <button
@@ -23,40 +30,50 @@ export default function CancelOrderButton({ order, onConfirmCancel, isCancelling
         onClick={() => setConfirmOpen(true)}
         disabled={isCancelling}
         aria-label={accessibleLabel}
-        className="w-full min-h-[52px] py-2.5 px-4 bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white rounded-lg shadow-sm transition-colors flex flex-col items-center justify-center leading-tight"
+        className="min-h-[48px] w-full rounded-md border border-brick-red/40 bg-surface text-brick-red hover:bg-brick-red-tint disabled:opacity-60 disabled:cursor-not-allowed font-label text-label-lg inline-flex items-center justify-center gap-sm cursor-pointer transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brick-red focus-visible:ring-offset-2"
       >
-        <span className="text-sm font-semibold">Cancel order</span>
-        <span className="text-xs font-mono opacity-95 mt-0.5">{formattedTime}</span>
+        <span>Cancel order</span>
+        <span className="font-mono text-mono-md tabular-nums opacity-90">{formattedTime}</span>
       </button>
 
-      {confirmOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <div className="w-full max-w-xs bg-white rounded-xl shadow-xl p-4 text-center">
-            <h4 className="text-sm font-bold text-gray-900 mb-1">Cancel this order?</h4>
-            <p className="text-xs text-gray-500 mb-4">
+      <Dialog isOpen={confirmOpen} onClose={closeConfirm} labelledBy="cancel-title" className="bg-surface lg:max-w-[400px]">
+        <div className="p-xl lg:p-2xl flex flex-col gap-lg text-center">
+          <div className="mx-auto w-14 h-14 rounded-full bg-brick-red-tint flex items-center justify-center">
+            <Icon name="alert-triangle" className="w-6 h-6 text-brick-red" />
+          </div>
+          <div className="flex flex-col gap-xs">
+            <h2 id="cancel-title" className="font-headline text-headline-md text-espresso">Cancel this order?</h2>
+            <p className="font-body text-body-md text-taupe-accessible tabular-nums">
               You have {formattedTime} left to cancel Order #{order.order_id}.
             </p>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(false)}
-                disabled={isCancelling}
-                className="flex-1 py-2 px-3 bg-gray-100 hover:bg-gray-200 disabled:opacity-50 text-gray-800 text-xs font-semibold rounded-lg transition-colors"
-              >
-                Keep order
-              </button>
-              <button
-                type="button"
-                onClick={handleConfirm}
-                disabled={isCancelling}
-                className="flex-1 py-2 px-3 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition-colors"
-              >
-                {isCancelling ? "Cancelling..." : "Yes, cancel"}
-              </button>
-            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-md">
+            <button
+              type="button"
+              onClick={closeConfirm}
+              disabled={isCancelling}
+              className="min-h-[48px] lg:min-h-[44px] rounded-md bg-surface border border-border-subtle text-espresso hover:bg-surface-warm disabled:opacity-50 font-label text-label-lg cursor-pointer transition-colors duration-state-change"
+            >
+              Keep order
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirm}
+              disabled={isCancelling}
+              className="min-h-[48px] lg:min-h-[44px] rounded-md bg-brick-red text-on-primary hover:bg-brick-red-hover disabled:opacity-60 disabled:cursor-not-allowed font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer transition-colors duration-state-change"
+            >
+              {isCancelling ? (
+                <>
+                  <Icon name="loader" className="w-4 h-4 animate-spin" />
+                  <span>Cancelling…</span>
+                </>
+              ) : (
+                <span>Yes, cancel</span>
+              )}
+            </button>
           </div>
         </div>
-      )}
+      </Dialog>
     </>
   );
 }

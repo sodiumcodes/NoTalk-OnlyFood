@@ -1,0 +1,228 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Confirm Order — Cafe Assistant (Mobile)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'cream': '#FAF6F0',
+        'surface': '#FFFFFF',
+        'on-surface': '#2B1D14',
+        'surface-warm': '#F5EFE6',
+        'surface-elevated': '#FFFFFF',
+        'espresso': '#2B1D14',
+        'taupe': '#8A7A6B',
+        'taupe-accessible': '#6A5C4E',
+        'border-subtle': '#EADFD2',
+        'terracotta': '#C8663A',
+        'terracotta-hover': '#B05729',
+        'terracotta-tint': '#FFEDE7',
+        'on-terracotta-tint': '#591D00',
+        'sage': '#5E8C61',
+        'sage-hover': '#4C754F',
+        'sage-tint': '#E8F3E9',
+        'on-sage-tint': '#0A3816',
+        'amber': '#E7A33B',
+        'amber-tint': '#FFF4E0',
+        'on-amber-tint': '#452B00',
+        'brick-red': '#C0392B',
+        'brick-red-hover': '#A22D21',
+        'brick-red-tint': '#FDEDEB',
+        'on-brick-red-tint': '#690001',
+        'primary': '#9B441B',
+        'on-primary': '#FFFFFF',
+        'secondary': '#3C6840',
+        'on-secondary': '#FFFFFF',
+        'error': '#B02D21',
+        'on-error': '#FFFFFF',
+        'scrim': '#2B1D14',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        '2xl': '32px',
+        '3xl': '48px',
+      },
+      fontFamily: {
+        'display': ['"Fraunces"', 'sans-serif'],
+        'headline': ['"Fraunces"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['26px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0.25px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&amp;family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>document.addEventListener('DOMContentLoaded', () => lucide.createIcons());</script>
+</head>
+<body class="bg-cream text-espresso font-body min-h-[884px]" data-stitch-vh="min-h-[884px]===min-h-screen">
+  <div class="min-h-[884px] max-w-[390px] mx-auto bg-scrim/45 flex flex-col justify-end" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Error / State Demo Pills -->
+    <div class="p-lg mb-auto flex flex-wrap gap-xs">
+      <button type="button" onclick="showErr(&#39;none&#39;)" class="px-md py-xs rounded-full bg-surface text-espresso font-label text-label-sm shadow-sm cursor-pointer">Clean</button>
+      <button type="button" onclick="showErr(&#39;field&#39;)" class="px-md py-xs rounded-full bg-surface text-brick-red font-label text-label-sm shadow-sm cursor-pointer">Field Error</button>
+      <button type="button" onclick="showErr(&#39;modified&#39;)" class="px-md py-xs rounded-full bg-surface text-brick-red font-label text-label-sm shadow-sm cursor-pointer">Cart Modified</button>
+      <button type="button" onclick="showErr(&#39;rate&#39;)" class="px-md py-xs rounded-full bg-surface text-brick-red font-label text-label-sm shadow-sm cursor-pointer">Rate Limit</button>
+      <button type="button" onclick="showErr(&#39;unavail&#39;)" class="px-md py-xs rounded-full bg-surface text-brick-red font-label text-label-sm shadow-sm cursor-pointer">Unavailable</button>
+      <button type="button" onclick="toggleSubmitting()" class="px-md py-xs rounded-full bg-espresso text-on-primary font-label text-label-sm shadow-sm cursor-pointer">Placing…</button>
+    </div>
+
+    <!-- Bottom Sheet Modal -->
+    <section class="bg-surface rounded-t-2xl shadow-2xl p-xl flex flex-col gap-lg">
+      <header class="flex items-start justify-between">
+        <div>
+          <h1 data-design-text-token="headline-md" class="font-headline text-headline-md text-espresso">Confirm Order</h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-taupe-accessible tabular-nums">3 item(s) • Total: ₹540.00</p>
+        </div>
+        <button type="button" aria-label="Close checkout" class="w-10 h-10 rounded-full hover:bg-surface-warm inline-flex items-center justify-center cursor-pointer">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </header>
+
+      <!-- Inline Error Banner (switchable) -->
+      <div id="checkout-banner" role="alert" class="hidden rounded-lg border border-brick-red/30 bg-brick-red-tint p-md items-start gap-sm text-on-brick-red-tint">
+        <i data-lucide="alert-circle" class="w-4 h-4 text-brick-red shrink-0 mt-0.5"></i>
+        <span id="checkout-banner-text" class="font-body text-body-sm"></span>
+      </div>
+
+      <!-- Segmented Control: Dine-In | Takeaway -->
+      <div class="grid grid-cols-2 bg-surface-warm p-xs rounded-md border border-border-subtle" role="tablist">
+        <button type="button" id="seg-dinein" onclick="setOrderType(&#39;dinein&#39;)" class="min-h-[40px] rounded-sm bg-surface text-espresso shadow-sm font-label text-label-lg cursor-pointer">Dine-In</button>
+        <button type="button" id="seg-takeaway" onclick="setOrderType(&#39;takeaway&#39;)" class="min-h-[40px] rounded-sm text-taupe-accessible font-label text-label-lg cursor-pointer">Takeaway</button>
+      </div>
+
+      <!-- Dine-In Field -->
+      <label id="field-dinein" class="flex flex-col gap-xs">
+        <span class="font-label text-label-md text-espresso">Table Number *</span>
+        <input id="input-dinein" type="text" placeholder="e.g. 7" class="min-h-[44px] rounded-md border border-border-subtle bg-surface px-lg py-sm font-body text-body-md text-espresso placeholder:text-taupe focus:border-terracotta focus:ring-2 focus:ring-terracotta/25 focus:outline-none">
+        <span id="err-dinein" class="hidden font-body text-body-sm text-brick-red">Table number is required for dine-in.</span>
+      </label>
+
+      <!-- Takeaway Field -->
+      <label id="field-takeaway" class="hidden flex-col gap-xs">
+        <span class="font-label text-label-md text-espresso">Name or Phone *</span>
+        <input id="input-takeaway" type="text" placeholder="e.g. Priya or 9876543210" class="min-h-[44px] rounded-md border border-border-subtle bg-surface px-lg py-sm font-body text-body-md text-espresso placeholder:text-taupe focus:border-terracotta focus:ring-2 focus:ring-terracotta/25 focus:outline-none">
+        <span id="err-takeaway" class="hidden font-body text-body-sm text-brick-red">Name or phone number is required for takeaway.</span>
+      </label>
+
+      <!-- Footer Actions -->
+      <div class="grid grid-cols-2 gap-md pt-sm">
+        <button type="button" class="min-h-[48px] rounded-md bg-surface border border-border-subtle text-espresso hover:bg-surface-warm font-label text-label-lg cursor-pointer">Back</button>
+        <button id="btn-confirm" type="button" class="min-h-[48px] rounded-md bg-primary text-on-primary hover:bg-terracotta-hover font-label text-label-lg shadow-sm inline-flex items-center justify-center gap-xs cursor-pointer">
+          <span>Confirm Order</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let currentType = 'dinein';
+    let isSubmitting = false;
+
+    function setOrderType(type) {
+      currentType = type;
+      const isDine = type === 'dinein';
+      document.getElementById('field-dinein').classList.toggle('hidden', !isDine);
+      document.getElementById('field-dinein').classList.toggle('flex', isDine);
+      document.getElementById('field-takeaway').classList.toggle('hidden', isDine);
+      document.getElementById('field-takeaway').classList.toggle('flex', !isDine);
+      document.getElementById('seg-dinein').className = isDine
+        ? 'min-h-[40px] rounded-sm bg-surface text-espresso shadow-sm font-label text-label-lg cursor-pointer'
+        : 'min-h-[40px] rounded-sm text-taupe-accessible font-label text-label-lg cursor-pointer';
+      document.getElementById('seg-takeaway').className = !isDine
+        ? 'min-h-[40px] rounded-sm bg-surface text-espresso shadow-sm font-label text-label-lg cursor-pointer'
+        : 'min-h-[40px] rounded-sm text-taupe-accessible font-label text-label-lg cursor-pointer';
+    }
+
+    function showErr(kind) {
+      const banner = document.getElementById('checkout-banner');
+      const bText = document.getElementById('checkout-banner-text');
+      document.getElementById('err-dinein').classList.add('hidden');
+      document.getElementById('err-takeaway').classList.add('hidden');
+      banner.classList.add('hidden');
+      banner.classList.remove('flex');
+
+      if (kind === 'field') {
+        if (currentType === 'dinein') document.getElementById('err-dinein').classList.remove('hidden');
+        else document.getElementById('err-takeaway').classList.remove('hidden');
+      } else if (kind !== 'none') {
+        const msgs = {
+          modified: 'Cart was modified. Please review updated items and retry.',
+          rate: 'Too many requests. Please wait a moment before retrying.',
+          unavail: 'Checkout is temporarily unavailable. Please tap Confirm to retry.'
+        };
+        bText.textContent = msgs[kind];
+        banner.classList.remove('hidden');
+        banner.classList.add('flex');
+      }
+    }
+
+    function toggleSubmitting() {
+      isSubmitting = !isSubmitting;
+      const btn = document.getElementById('btn-confirm');
+      btn.disabled = isSubmitting;
+      btn.innerHTML = isSubmitting
+        ? '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Placing…</span>'
+        : '<span>Confirm Order</span>';
+      btn.className = isSubmitting
+        ? 'min-h-[48px] rounded-md bg-terracotta/80 text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-not-allowed'
+        : 'min-h-[48px] rounded-md bg-terracotta text-on-primary hover:bg-terracotta-hover font-label text-label-lg shadow-sm inline-flex items-center justify-center gap-xs cursor-pointer';
+      lucide.createIcons();
+    }
+  </script>
+
+
+</body></html>
