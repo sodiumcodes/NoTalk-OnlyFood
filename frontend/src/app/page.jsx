@@ -120,6 +120,13 @@ export default function OrderingPage() {
     return (slug && cafes.find((c) => toCafeSlug(c.name) === slug)) || null;
   }, [cafes, pathname]);
 
+  // The chosen cafe picks the theme colours (see globals.css, desktop only)
+  useEffect(() => {
+    const root = document.documentElement;
+    if (activeCafe?.id) root.dataset.cafe = activeCafe.id.toUpperCase();
+    else delete root.dataset.cafe;
+  }, [activeCafe?.id]);
+
   const { sessionId, isClosed, setIsClosed, error: sessionError, savedPreferences, refreshSession } = useSession(
     activeCafe?.id
   );
@@ -315,8 +322,11 @@ export default function OrderingPage() {
   };
 
   // Only the address changes. A route change would rebuild the whole page, which showed as a flash.
-  const handleSelectCafe = (cafe) => {
+  // A switch from the header skips the "which cafe" step and opens straight on the new cafe's welcome.
+  const [switchedFromHeader, setSwitchedFromHeader] = useState(false);
+  const handleSelectCafe = (cafe, fromHeader = false) => {
     if (!cafe || cafe.id === activeCafe?.id) return;
+    setSwitchedFromHeader(fromHeader);
     window.history.pushState(null, "", `/${toCafeSlug(cafe.name)}`);
   };
 
@@ -432,7 +442,7 @@ export default function OrderingPage() {
               <select
                 aria-label="Switch cafe"
                 value={activeCafe.id}
-                onChange={(e) => handleSelectCafe(cafes.find((c) => c.id === e.target.value))}
+                onChange={(e) => handleSelectCafe(cafes.find((c) => c.id === e.target.value), true)}
                 className="appearance-none bg-transparent pr-lg font-headline text-title-md lg:text-title-lg text-espresso truncate max-w-full cursor-pointer rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-terracotta"
               >
                 {cafes.map((cafe) => (
@@ -520,7 +530,8 @@ export default function OrderingPage() {
                     cafes={cafes}
                     cafesLoading={cafesLoading}
                     cafe={activeCafe}
-                    onSelectCafe={handleSelectCafe}
+                    switched={switchedFromHeader}
+                    onSelectCafe={(cafe) => handleSelectCafe(cafe, false)}
                     sessionId={sessionId}
                     specials={sessionError ? [] : specials}
                     onAdd={handleAddItem}

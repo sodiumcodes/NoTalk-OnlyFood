@@ -6,7 +6,21 @@ import Icon from "./Icon";
 import SuggestionCard from "./SuggestionCard";
 import { TypingIndicator } from "./ChatMessage";
 
-const STARTERS = ["Show vegetarian dishes", "Something spicy", "Recommend a drink", "What's popular?"];
+// Quick questions that fit what each cafe serves. "What's popular?" works everywhere.
+const DEFAULT_STARTERS = ["Show vegetarian dishes", "Something spicy", "Recommend a drink", "What's popular?"];
+const STARTERS_BY_CAFE = {
+  // Global comfort food: pizza, pasta, burgers, desserts and coffee
+  CAFE001: ["What's popular?", "Suggest a pizza or pasta", "Something cheesy", "Recommend a drink"],
+  // South Indian tiffin and filter coffee, all vegetarian
+  CAFE002: ["What's popular?", "Suggest a dosa", "Something light for breakfast", "Recommend a coffee"],
+  // North Indian tandoor, curries and biryani, veg and non-veg
+  CAFE003: ["What's popular?", "Show vegetarian dishes", "Something spicy", "Suggest a biryani"],
+  // Asian wok, noodles, momos and coolers
+  CAFE004: ["What's popular?", "Something spicy", "Suggest some noodles", "Recommend a drink"],
+  // Bakery, brunch, cakes and coffee
+  CAFE005: ["What's popular?", "Show me your best desserts", "Something for breakfast", "Recommend a coffee"],
+};
+const startersFor = (cafeId) => STARTERS_BY_CAFE[(cafeId || "").toUpperCase()] || DEFAULT_STARTERS;
 
 const SLOW_START_MS = 5000;
 const EXPECTED_WAKE_MS = 60000;
@@ -117,19 +131,28 @@ function CafesLoading() {
 }
 
 // How every visit starts: welcome, which cafe, today's specials, then a few things to ask.
+// After switching cafe from the header, it starts straight at "Welcome to <cafe>".
 // specials: null while loading, [] when there are none to show.
-export default function ChatOpening({ cafes, cafesLoading, cafe, onSelectCafe, sessionId, specials, onAdd, onAsk, disabled }) {
+export default function ChatOpening({ cafes, cafesLoading, cafe, switched, onSelectCafe, sessionId, specials, onAdd, onAsk, disabled }) {
+  const skipPicker = switched && cafe;
   return (
     <section className="flex flex-col gap-md" aria-label="Welcome">
-      {cafesLoading ? <CafesLoading /> : <BotBubble>Select which cafe you are in:</BotBubble>}
+      {!skipPicker && (
+        <>
+          <BotBubble>Hi, welcome! I&apos;m your cafe assistant. I can help you find something tasty and get your order ready.</BotBubble>
+          {cafesLoading ? <CafesLoading /> : <BotBubble>Select which cafe you are in:</BotBubble>}
+        </>
+      )}
 
       {!cafesLoading && !cafe && <CafePicker cafes={cafes} onSelect={onSelectCafe} />}
 
       {cafe && (
         <>
-          <div className="self-end max-w-[82%] lg:max-w-[75%] bg-primary text-on-primary rounded-xl rounded-br-sm px-lg py-md shadow-sm">
-            <p className="font-body text-body-md break-words">{cafe.name}</p>
-          </div>
+          {!skipPicker && (
+            <div className="self-end max-w-[82%] lg:max-w-[75%] bg-primary text-on-primary rounded-xl rounded-br-sm px-lg py-md shadow-sm">
+              <p className="font-body text-body-md break-words">{cafe.name}</p>
+            </div>
+          )}
           <BotBubble>
             Welcome to {cafe.name}!{specials?.length === 0 ? "" : " Here are today's specials:"}
           </BotBubble>
@@ -143,7 +166,7 @@ export default function ChatOpening({ cafes, cafesLoading, cafe, onSelectCafe, s
           )}
           <BotBubble>What are you in the mood for? Pick one of these, or just type it.</BotBubble>
           <div className="pl-xl lg:pl-2xl flex flex-wrap gap-sm">
-            {STARTERS.map((text) => (
+            {startersFor(cafe.id).map((text) => (
               <button
                 key={text}
                 type="button"

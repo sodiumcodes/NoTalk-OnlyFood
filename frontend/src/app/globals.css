@@ -2,6 +2,47 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Brand colours. Defaults are the house theme, which Juniper & Grain keeps. */
+:root {
+  --primary: 155 68 27;
+  --terracotta: 200 102 58;
+  --terracotta-hover: 176 87 41;
+  --terracotta-tint: 255 237 231;
+  --on-terracotta-tint: 89 29 0;
+}
+
+/* Each cafe's own colour, on desktop only; phones keep the house theme */
+@media (min-width: 1024px) {
+  html[data-cafe="CAFE002"] { /* Filter & Flame: coffee-bean brown #5A3825 */
+    --primary: 90 56 37;
+    --terracotta: 90 56 37;
+    --terracotta-hover: 76 48 31;
+    --terracotta-tint: 238 235 233;
+    --on-terracotta-tint: 36 22 15;
+  }
+  html[data-cafe="CAFE003"] { /* The Tandoor Table: #9A3B3B */
+    --primary: 154 59 59;
+    --terracotta: 154 59 59;
+    --terracotta-hover: 131 50 50;
+    --terracotta-tint: 245 235 235;
+    --on-terracotta-tint: 62 24 24;
+  }
+  html[data-cafe="CAFE004"] { /* Wok & Whisk: #E27802 */
+    --primary: 226 120 2;
+    --terracotta: 226 120 2;
+    --terracotta-hover: 192 102 2;
+    --terracotta-tint: 252 242 230;
+    --on-terracotta-tint: 90 48 1;
+  }
+  html[data-cafe="CAFE005"] { /* Cocoa & Crumb: #A14F34 */
+    --primary: 161 79 52;
+    --terracotta: 161 79 52;
+    --terracotta-hover: 137 67 44;
+    --terracotta-tint: 246 237 235;
+    --on-terracotta-tint: 64 32 21;
+  }
+}
+
 html,
 body {
   height: 100%;
