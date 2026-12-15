@@ -38,19 +38,16 @@ def test_user_input_node_applies_buttons_then_text_and_resets_turn_outputs():
     assert out["retrieved_items"] == [] and out["options"] is None
 
 
-def test_follow_up_asks_allergies_once_when_cart_has_items():
-    state = {"response": "Added!", "options": None, "cart_lines": [{"name": "Tea", "allergens": []}]}
-    out = add_follow_ups(state)
-    assert out["options"]["key"] == "allergens" and out["allergens_asked"] is True
-    assert out["messages"][0].content == "Added!"
-
-    again = add_follow_ups({**state, "allergens_asked": True})
-    assert again["options"] is None and "allergens_asked" not in again
+def test_adding_a_dish_does_not_bring_up_allergies_in_chat():
+    # They are asked at checkout.
+    out = add_follow_ups({"response": "Added!", "intent": "cart_action",
+                          "cart_lines": [{"name": "Tea", "allergens": ["milk"]}]})
+    assert out["response"] == "Added!" and "options" not in out
 
 
-def test_follow_up_does_not_stack_on_another_question():
-    out = add_follow_ups({"response": "Veg or non-veg?", "options": {"key": "dietary"}, "cart_lines": [{"name": "Tea", "allergens": []}]})
-    assert out["options"]["key"] == "dietary" and "allergens_asked" not in out
+def test_tapped_allergens_are_the_complete_list():
+    state = {"allergens": ["milk", "soy"]}
+    assert apply_preferences(state, allergens=["soy"], replace_allergens=True)["allergens"] == ["soy"]
 
 
 def test_follow_up_warns_about_cart_conflicts_with_aliases():

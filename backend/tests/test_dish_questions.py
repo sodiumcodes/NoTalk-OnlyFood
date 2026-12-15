@@ -78,7 +78,7 @@ def test_listed_allergens_are_mentioned():
     reply = _Bot().ask("does the walnut brownie have nuts?", asks_allergens=True,
                        asked_dishes=["walnut brownie"], asked_allergens=["nuts"])
     assert "lists these allergens: tree nuts, egg." in reply
-    assert "includes nuts" in reply and "staff" not in reply
+    assert "includes tree nuts (nuts)" in reply and "staff" not in reply
 
 
 def test_an_allergen_that_is_not_listed_is_referred_to_staff():
@@ -142,5 +142,5 @@ def test_unavailable_dish_gets_no_details():
 
 def test_a_detail_question_about_nothing_on_the_menu_uses_the_normal_flow():
     bot = _Bot()
-    assert bot.ask("tell me about your specials", asks_details=True, asked_dishes=["specials"]) == "Happy to help!"
+    assert bot.ask("tell me about your sushi", asks_details=True, asked_dishes=["sushi"]) == "Happy to help!"
     assert bot.retrievals == 1

@@ -7,7 +7,6 @@ from app.core.rate_limit import cart_ip_limiter, cart_limiter
 from app.database.connection import get_db
 from app.schemas.cart_schema import (
     CartItemAdd,
-    CartItemRemove,
     CartItemUpdate,
     CartResponse,
 )
@@ -28,7 +27,6 @@ def get_cart(session_id: UUID, request: Request, db: Session = Depends(get_db)) 
 
 
 @router.post("/{session_id}/items", response_model=CartResponse, status_code=200)
-@router.post("/{session_id}", response_model=CartResponse, status_code=200)
 def add_item(session_id: UUID, payload: CartItemAdd, request: Request, db: Session = Depends(get_db)) -> CartResponse:
     """Add an item or increment quantity in the cart."""
     _check_cart_limits(request, session_id)
@@ -53,10 +51,3 @@ def remove_item(session_id: UUID, item_id: int, request: Request, expected_versi
     """Remove a specific item line from the cart."""
     _check_cart_limits(request, session_id)
     return cart_service.remove_item(db, session_id, item_id, expected_version)
-
-
-@router.delete("/{session_id}", response_model=CartResponse)
-def clear_or_remove_item(session_id: UUID, payload: CartItemRemove, request: Request, db: Session = Depends(get_db)) -> CartResponse:
-    """Alternative removal endpoint accepting JSON body with expected version."""
-    _check_cart_limits(request, session_id)
-    return cart_service.remove_item(db, session_id, payload.item_id, payload.expected_version)

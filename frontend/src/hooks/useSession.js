@@ -1,85 +1,79 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createSession, getSessionStatus } from "../lib/api";
 
-const STORAGE_KEY = "cafe_session_id";
+// Saved id of the cafe's session if it can still be used, with its saved preferences
+async function restoreSession(storageKey, cafeId) {
+  let storedId = null;
+  // Private browsing can block localStorage
+  try {
+    storedId = window.localStorage.getItem(storageKey);
+  } catch (e) {
+    console.warn("Storage access failed, using memory state", e);
+  }
+  if (!storedId) return null;
 
-// Custom hook managing anonymous customer session lifecycle scoped per cafe
+  try {
+    const status = await getSessionStatus(storedId);
+    if (status.status === "active" && (!status.cafe_id || status.cafe_id === cafeId)) {
+      return { id: storedId, preferences: status.preferences || null };
+    }
+  } catch (err) {
+    if (![404, 409, 410].includes(err.status)) throw err;
+  }
+  try {
+    window.localStorage.removeItem(storageKey);
+  } catch (e) {}
+  return null;
+}
+
+// Anonymous customer session, one per cafe. While a cafe's session is loading, sessionId is null,
+// so nothing can be sent to the session of the cafe the customer just left.
 export function useSession(cafeId) {
-  const [sessionId, setSessionId] = useState(null);
+  const [session, setSession] = useState(null); // { id, cafeId, preferences }
   const [isClosed, setIsClosed] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const latestRun = useRef(0);
 
-  const storageKey = cafeId ? `cafe_session_id_${cafeId}` : null;
-
-  // Initialize or restore session for the active cafe
   const initSession = useCallback(async () => {
-    if (!cafeId || !storageKey) {
-      setSessionId(null);
-      setLoading(false);
-      return;
-    }
-
-    setLoading(true);
+    const run = ++latestRun.current;
+    setSession(null);
     setError(null);
-    let storedId = null;
+    setIsClosed(false);
+    if (!cafeId) return;
 
-    // Wrap localStorage access in try/catch to handle private browsing restrictions
+    const storageKey = `cafe_session_id_${cafeId}`;
     try {
-      storedId = window.localStorage.getItem(storageKey);
-    } catch (e) {
-      console.warn("Storage access failed, using memory state", e);
-    }
-
-    if (storedId) {
-      try {
-        const status = await getSessionStatus(storedId);
-        // Discard if inactive or belonging to a different cafe
-        if (status.status !== "active" || (status.cafe_id && status.cafe_id !== cafeId)) {
-          try {
-            window.localStorage.removeItem(storageKey);
-          } catch (e) {}
-        } else {
-          setSessionId(storedId);
-          setIsClosed(false);
-          setLoading(false);
-          return;
-        }
-      } catch (err) {
-        if (err.status === 404 || err.status === 409 || err.status === 410) {
-          try {
-            window.localStorage.removeItem(storageKey);
-          } catch (e) {}
-        } else {
-          setError(err.message || "Failed to verify session");
-          setLoading(false);
-          return;
+      let next = await restoreSession(storageKey, cafeId);
+      // The customer switched again while this was loading
+      if (run !== latestRun.current) return;
+      if (!next) {
+        const created = await createSession(cafeId);
+        next = { id: created.session_id, preferences: null };
+        try {
+          window.localStorage.setItem(storageKey, next.id);
+        } catch (e) {
+          console.warn("Failed to persist session_id", e);
         }
       }
-    }
-
-    // Create a new session bound to the selected cafe
-    try {
-      const res = await createSession(cafeId);
-      setSessionId(res.session_id);
-      setIsClosed(false);
-      try {
-        window.localStorage.setItem(storageKey, res.session_id);
-      } catch (e) {
-        console.warn("Failed to persist session_id", e);
-      }
+      if (run === latestRun.current) setSession({ ...next, cafeId });
     } catch (err) {
-      setError(err.message || "Could not establish ordering session");
-    } finally {
-      setLoading(false);
+      if (run === latestRun.current) setError(err.message || "Could not establish ordering session");
     }
-  }, [cafeId, storageKey]);
+  }, [cafeId]);
 
   useEffect(() => {
     initSession();
   }, [initSession]);
 
-  return { sessionId, isClosed, setIsClosed, loading, error, refreshSession: initSession };
+  const current = session?.cafeId === cafeId ? session : null;
+  return {
+    sessionId: current?.id ?? null,
+    savedPreferences: current?.preferences ?? null,
+    isClosed,
+    setIsClosed,
+    error,
+    refreshSession: initSession,
+  };
 }

@@ -6,13 +6,14 @@ The input model classifies every message into one intent and extracts the detail
 
 | Intent | Example | Handling |
 |---|---|---|
-| `greeting` | "Hi", "thanks!" | Short reply, no search |
-| `recommendation` | "Something spicy and vegetarian", "what do you have?" | Filtered semantic search, then a reply with suggestion cards |
+| `greeting` | "Hi", "good morning" | Short reply, no search; a welcome only at the start of the chat |
+| `small_talk` | "okay", "thanks!", "great to know" | Short reply that follows on from the last message. Right after a special request was noted, it says to speak to our staff to be sure of it and apologises for any inconvenience |
+| `recommendation` | "Something spicy and vegetarian", "what do you have?", "I don't like thick bread" | Filtered semantic search, then a reply with suggestion cards |
 | `menu_question` | "Does the pasta have nuts?", "How much is the brownie?" | A named dish is answered from stored data; otherwise a filtered search |
-| `general_question` | "Do you have Wi-Fi?", "When do you close?" | Cafe facts from `cafes.info`; otherwise a short reply |
+| `general_question` | "Do you have Wi-Fi?", "When do you close?", "Any discount?" | Cafe facts from `cafes.info`; a discount or free-item request gets "prices are as listed on the menu", with no search; otherwise a short reply |
 | `preference_only` | "I'm vegetarian", "I'm allergic to peanuts" | Saves the preference, no search |
 | `cart_action` | "Two paneer tikka", "remove the coffee", "make it 3", "no onions in the sandwich", "show my order", "place my order" | Cart actions (add, remove, set quantity, set note, review) through the cart service; "place my order" shows the cart and asks the customer to press Confirm |
-| `unclear` | "Hmm" | One short clarifying question |
+| `unclear` | "Hmm" | One short clarifying question written by the reply model for this conversation |
 
 Off-topic, injection and profane messages never reach the model: the input guardrail answers them (section 5).
 
@@ -20,18 +21,24 @@ Off-topic, injection and profane messages never reach the model: the input guard
 
 There are no explicit stages. Each message is routed on its own (see `architecture.md` §3):
 
-- cart request → `cart`; a question about a named dish or the cafe → `dish_info`; allergies mentioned but not named → `ask_allergens`; recommendation, menu question or "something cheaper" → `retrieval` → `response`; greeting, general question or preference → `response`; unclear → `clarification`.
-- Every path ends in `follow_up`, which adds the allergy question and cart allergy warnings.
+- cart request → `cart`; a question about a named dish or the cafe → `dish_info`; allergies mentioned but not named → `ask_allergens`; recommendation, menu question or "something cheaper" → `retrieval` → `response`; greeting, small talk, general question, preference or unclear → `response`.
+- Every path ends in `follow_up`, which adds cart allergy warnings.
 - The cart lives in the `carts` table, not in graph state. UI quantity steppers and special-request fields call `PATCH /api/v1/cart/{session_id}` directly, without the LLM.
 - Cart mutations include the version last read by the client. A stale update receives `409`; the UI reloads the latest cart.
 - Order type and table number or contact are collected by the UI form at checkout and sent with the order request; the bot does not ask for them.
 
+### Opening
+- The chat opens with a welcome message and "Select which cafe you are in", with the cafes as buttons. A QR link to a cafe skips the choice.
+- Next come today's specials as dish cards, then the starter questions. The opening is drawn by the UI and is not saved in the history; the bot knows the specials, so "add the second one" works.
+
 ### Diet and allergy questions
 - Preferences are `dietary_preference` (`veg`, `egg`, `non_veg`, `no_preference`), `allergens` (canonical names such as `milk`, `tree nuts`, `peanuts`) and the flags `dietary_asked` and `allergens_asked`. They are saved in `sessions.preferences` after every turn.
-- The diet question is asked once, just in time: the first time suggested dishes include more than one diet type and no diet is known, as single-select chips. It is never asked on a greeting.
-- The allergy question is asked once, when the cart first has items and no allergy answer is known, as multi-select chips (including "None").
+- The diet question is asked once, before any dish is shown: the first time a recommendation finds dishes of more than one diet type and no diet is known, as single-select chips. The answer then brings the dishes first asked for. It is never asked on a greeting, or when all the matches are of one type.
+- Allergies are asked at checkout, not in the chat. "Review & Order" opens a pop-up with the dishes and their listed allergens on one side and the allergens to avoid on the other, with saved ones already selected. A dish that lists a selected allergen is highlighted. "Continue" saves the list and opens the order form.
 - A customer who says they have allergies without naming them is asked which ones (chips) before any search or cart change in that message.
-- A tapped chip wins over what the model reads from the same message. Declared allergens are excluded from search by the `allergens` column and by whole words in the description.
+- A tapped chip wins over what the model reads from the same message.
+- Adding a dish from its card goes straight to the cart endpoint; the UI only adds a warning if the dish lists an allergy the customer has already given.
+- Each chat response returns the saved preferences, and the UI's active filters show them, so an allergy typed in chat appears there too. Declared allergens are excluded from search by the `allergens` column and by whole words in the description.
 
 ### Conversation memory
 - Both model calls receive the last `CHAT_HISTORY_LIMIT` messages (default 8). History is context only and never changes the rules. Diet and allergy preferences are read from the latest message alone.
@@ -73,6 +80,7 @@ All checks are code, with no model call, and a blocked message is not stored.
 - Off-topic keywords (weather, sports, politics, coding): polite decline and redirect to the menu. Anything subtler is left to the model, which is instructed to stay on topic.
 
 ### Output (before the reply)
+- Price questions ("how much is…") are detected in code as well as by the model, so they are always answered from the menu. "It" is resolved using the dishes last shown and the cart.
 - Questions about a named dish (price, allergens or details) and about the cafe itself (opening hours, Wi-Fi, parking, restroom, charging points, seating, payment methods) are answered by backend code from stored data, not by the model. Dishes are looked up without the customer's diet or allergy filters. Blank allergens, an allergen that is not listed, an unclear diet label and a cafe detail that is not listed are referred to staff. Wi-Fi is answered yes or no; the password always comes from staff. Opening hours are repeated as written. Customers are already in the cafe, so the bot does not give its address. When a detail question matches several dishes, the bot asks which one.
 - The model returns the reply together with the dishes it names. A reply is rejected if it names a dish that was not retrieved and available for this cafe (the text is also scanned for other menu names), states any price (repeating the customer's own budget is allowed), or claims a dish is free of an allergen or safe. A rejected reply is regenerated once, then replaced by a short reply built from DB data. A dish the model invents and does not list cannot be detected with certainty.
 - Allergy guarantees and safety claims are rejected by the reply check above; the prompt tells the model to advise confirming allergies with staff.

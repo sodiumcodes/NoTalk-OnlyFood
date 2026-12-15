@@ -69,7 +69,7 @@ class _Cart:
 
 class _Bot:
     def __init__(self, cart):
-        self.cart, self.analysis, self.reply_calls = cart, None, 0
+        self.cart, self.analysis, self.reply_calls, self.prompts = cart, None, 0, []
         self.graph = build_graph(self, lambda *a, **k: [])
         self.config = {"configurable": {"thread_id": str(uuid4()), "db": object()}}
 
@@ -80,6 +80,7 @@ class _Bot:
 
     def _reply(self, messages):
         self.reply_calls += 1
+        self.prompts.append(messages[-1].content)
         return ChatReply(reply="Happy to help!")
 
     def ask(self, *actions, query="q", **analysis):
@@ -90,6 +91,9 @@ class _Bot:
              "retrieved_items": [], "cafe_info": {"wifi": True}},
             config=self.config,
         )["response"]
+
+    def say(self, text, **analysis):
+        return self.ask(query=text, **analysis)
 
 
 @pytest.fixture
@@ -219,3 +223,18 @@ def test_the_cart_node_cannot_place_orders():
         for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom)) for a in n.names
     }
     assert not any("order" in name.lower() for name in imported)
+
+
+def test_okay_after_a_special_request_points_to_the_staff_once(bot, cart):
+    cart.lines = {3: (1, None)}
+    bot.ask({"action": "set_note", "dish": "dosa", "note": "less spicy"})
+    bot.say("okay", intent="greeting")
+    assert 'special request "less spicy"' in bot.prompts[-1] and "apologise" in bot.prompts[-1]
+    bot.say("okay", intent="greeting")
+    assert "special request" not in bot.prompts[-1] and "Customer intent: small_talk" in bot.prompts[-1]
+
+
+def test_a_note_that_was_not_saved_is_not_followed_up(bot, cart):
+    bot.ask({"action": "set_note", "dish": "dosa", "note": "less spicy"})
+    bot.say("okay", intent="greeting")
+    assert "special request" not in bot.prompts[-1]

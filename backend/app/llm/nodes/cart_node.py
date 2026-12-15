@@ -194,6 +194,10 @@ def handle_cart(state: AgentState, config: RunnableConfig) -> dict[str, Any]:
         # The follow-up step checks the updated cart for allergens.
         cart = cart_service.cart_snapshot(db, session_id, cafe_id=state.get("cafe_id"))
         updates["cart_lines"] = [{"name": line.name, "allergens": line.allergens} for line in cart.lines]
+        # Only a note that was really saved is followed up, so it is read back from the cart.
+        notes = [(a.get("note") or "").strip() for a in actions if a["action"] in ("add", "set_note")]
+        saved = {line.special_request for line in cart.lines}
+        updates["noted_request"] = ", ".join(dict.fromkeys(n for n in notes if n and n in saved))
     else:
         parts.append(ASK_WHICH_CHANGE)
 

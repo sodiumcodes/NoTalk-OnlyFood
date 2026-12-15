@@ -41,3 +41,5 @@ export function orderTypeLabel(order) {
   }
   return order?.contact ? `Takeaway (${order.contact})` : "Takeaway";
 }
+
+export const capitalize = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);

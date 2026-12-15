@@ -12,7 +12,7 @@ const NOTE_STYLES = {
 };
 
 // One chat turn: user bubble, assistant bubble (with notes), suggestion cards and quick replies
-export default function ChatMessage({ message, onAddSuggestion, onSelectOption, disabled, isLatest }) {
+export default function ChatMessage({ message, onAddSuggestion, onSelectOption, disabled, isLatest, savedAllergens }) {
   if (message.role === "system") {
     return (
       <div className="bg-surface-warm border border-border-subtle rounded-lg px-lg py-md text-center animate-rise-in">
@@ -63,7 +63,7 @@ export default function ChatMessage({ message, onAddSuggestion, onSelectOption, 
       )}
 
       {message.options?.options?.length > 0 && (
-        <QuickReplies group={message.options} onSelect={onSelectOption} disabled={disabled || !isLatest} />
+        <QuickReplies group={message.options} onSelect={onSelectOption} disabled={disabled || !isLatest} savedAllergens={savedAllergens} />
       )}
     </div>
   );

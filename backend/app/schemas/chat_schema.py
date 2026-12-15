@@ -13,6 +13,23 @@ from app.core.dietary import DietaryPreference, normalize_dietary_preference
 from app.schemas.cart_schema import CartResponse
 
 
+def clean_allergens(value: list[str]) -> list[str]:
+    cleaned = [item.strip() for item in value if item.strip()]
+    if any(len(item) > 50 for item in cleaned):
+        raise ValueError("Each allergen name must be at most 50 characters.")
+    return cleaned
+
+
+class AllergiesUpdate(BaseModel):
+    """The complete list of allergies chosen at checkout; empty means none."""
+    allergens: list[str] = Field(max_length=20)
+
+    @field_validator("allergens")
+    @classmethod
+    def validate_allergens(cls, value: list[str]) -> list[str]:
+        return clean_allergens(value)
+
+
 class SelectedOptions(BaseModel):
     """Validated structured options selected by the user via UI chips."""
     dietary: DietaryPreference | None = None
@@ -32,17 +49,7 @@ class SelectedOptions(BaseModel):
     @field_validator("allergens")
     @classmethod
     def validate_allergens(cls, value: list[str] | None) -> list[str] | None:
-        if value is None:
-            return None
-        cleaned: list[str] = []
-        for item in value:
-            s = item.strip()
-            if not s:
-                continue
-            if len(s) > 50:
-                raise ValueError("Each allergen name must be at most 50 characters.")
-            cleaned.append(s)
-        return cleaned
+        return None if value is None else clean_allergens(value)
 
 
 # Schema for incoming chat requests from the client.
@@ -74,6 +81,11 @@ class ChatSuggestion(BaseModel):
     image_url: str | None = None
     description: str | None = None
 
+    @classmethod
+    def from_item(cls, item: dict) -> "ChatSuggestion":
+        fields = ("name", "price", "diet_label", "allergens", "image_url", "description")
+        return cls(item_id=item["id"], **{field: item.get(field) for field in fields})
+
 
 class SelectableOptionItem(BaseModel):
     """An individual selectable button or chip option."""
@@ -89,12 +101,28 @@ class SelectableOptionGroup(BaseModel):
 
 
 # Schema for the response returned by the backend to the client.
+class SavedPreferences(BaseModel):
+    """The diet and allergy answers the backend is using, so the client shows the same filters."""
+    dietary_preference: DietaryPreference = "no_preference"
+    allergens: list[str] = Field(default_factory=list)
+    allergens_asked: bool = False
+
+    @classmethod
+    def from_state(cls, state: dict) -> "SavedPreferences":
+        return cls(
+            dietary_preference=state.get("dietary_preference") or "no_preference",
+            allergens=list(state.get("allergens") or []),
+            allergens_asked=bool(state.get("allergens_asked")),
+        )
+
+
 class ChatResponse(BaseModel):
     session_id: UUID
     response: str
     suggestions: list[ChatSuggestion] = Field(default_factory=list)
     options: SelectableOptionGroup | None = None
     cart: CartResponse | None = None
+    preferences: SavedPreferences | None = None
 
 class ChatMessageResponse(BaseModel):
     """Schema representing one persisted conversation message."""

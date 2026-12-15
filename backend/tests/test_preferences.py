@@ -128,17 +128,9 @@ async def test_failing_to_save_is_reported_to_the_customer(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_allergy_question_is_remembered_as_asked(monkeypatch):
-    from decimal import Decimal
-    from app.schemas.cart_schema import CartLineResponse, CartResponse
-
+async def test_removing_one_allergy_keeps_the_others(monkeypatch):
     chat = _Chat(monkeypatch)
-    chat.cart = CartResponse(session_id=chat.session_id, version=2, lines=[CartLineResponse(
-        item_id=1, name="Tea", quantity=1, unit_price=Decimal("50"), line_total=Decimal("50"))])
-    chat.row.preferences = {"dietary_asked": True}
-    first = await chat.say("hello")
-    assert first.options.key == "allergens" and chat.row.preferences["allergens_asked"] is True
-
-    chat.restart()
-    second = await chat.say("hello")
-    assert second.options is None or second.options.key != "allergens"
+    chat.row.preferences = {"allergens": ["milk", "soy"], "allergens_asked": True}
+    # The chips send every allergy still selected.
+    await chat.say("Allergies: Soy", allergens=["soy"])
+    assert chat.row.preferences["allergens"] == ["soy"]

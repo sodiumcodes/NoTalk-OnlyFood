@@ -1,7 +1,7 @@
 import "./globals.css";
 
 export const metadata = {
-  title: "Cafe Assistant",
+  title: "No Talk Only Food",
   description: "Chat-based cafe experience",
 };
 

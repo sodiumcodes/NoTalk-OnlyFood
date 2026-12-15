@@ -10,18 +10,27 @@ from uuid import UUID
 from fastapi import Depends, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 from app.api.v1.router import session_router as router
-from app.core.rate_limit import session_limiter
+from app.core.rate_limit import cart_ip_limiter, cart_limiter, session_limiter
 from app.database.connection import get_db
 from app.errors.session_error import SessionClosedError, SessionCompletedError, SessionExpiredError
-from app.schemas.chat_schema import ChatHistoryResponse, ChatMessageResponse
+from app.schemas.chat_schema import (
+    AllergiesUpdate,
+    ChatHistoryResponse,
+    ChatMessageResponse,
+    ChatSuggestion,
+    SavedPreferences,
+)
 from app.schemas.session_schema import SessionCreateRequest, SessionCreateResponse, SessionStatusResponse
 from app.services.chat_service import get_chat_history
 from app.services.session_service import (
     close_chat_session,
+    load_preferences,
     create_chat_session,
     get_chat_session,
+    save_allergies,
     validate_session_active,
 )
+from app.services.specials_service import todays_specials
 
 
 @router.post(
@@ -60,6 +69,7 @@ def get_session(
             session_id=chat_session.id,
             cafe_id=chat_session.cafe_id,
             status=chat_session.status,
+            preferences=SavedPreferences.from_state(load_preferences(chat_session)),
         )
     except SessionExpiredError:
         return SessionStatusResponse(
@@ -76,6 +86,40 @@ def get_session(
             session_id=session_id,
             status="closed",
         )
+
+
+@router.get(
+    "/{session_id}/specials",
+    response_model=list[ChatSuggestion],
+)
+def get_specials(
+    session_id: UUID,
+    db: Session = Depends(get_db),
+) -> list[ChatSuggestion]:
+    """Today's specials of the session's cafe, within the customer's saved diet and allergies."""
+    chat_session = validate_session_active(db=db, session_id=session_id, slide_activity=False)
+    saved = load_preferences(chat_session)
+    items = todays_specials(
+        db, chat_session.cafe_id, saved.get("dietary_preference", "no_preference"), saved.get("allergens")
+    )
+    return [ChatSuggestion.from_item(item) for item in items]
+
+
+@router.put(
+    "/{session_id}/allergies",
+    response_model=SavedPreferences,
+)
+def update_allergies(
+    session_id: UUID,
+    payload: AllergiesUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> SavedPreferences:
+    """Save the allergies chosen at checkout. The chat uses the same list."""
+    # Part of checking out, so it shares the cart's limits.
+    cart_limiter.check(request, key=f"session:{session_id}")
+    cart_ip_limiter.check(request)
+    return SavedPreferences.from_state(save_allergies(db, session_id, payload.allergens))
 
 
 @router.post(
