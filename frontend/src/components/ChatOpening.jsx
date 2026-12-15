@@ -9,6 +9,7 @@ import { TypingIndicator } from "./ChatMessage";
 const STARTERS = ["Show vegetarian dishes", "Something spicy", "Recommend a drink", "What's popular?"];
 
 const SLOW_START_MS = 5000;
+const EXPECTED_WAKE_MS = 60000;
 
 const CUISINE_TINTS = [
   "bg-terracotta-tint text-on-terracotta-tint",
@@ -76,17 +77,41 @@ function SpecialsSkeleton() {
   );
 }
 
-// A server that was asleep needs up to a minute, so the wait is explained instead of looking stuck
+// A server that was asleep needs up to a minute, so the wait is explained and shown moving instead of looking stuck
 function CafesLoading() {
-  const [slow, setSlow] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
-    const timer = setTimeout(() => setSlow(true), SLOW_START_MS);
-    return () => clearTimeout(timer);
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed(Date.now() - started), 1000);
+    return () => clearInterval(timer);
   }, []);
+  const slow = elapsed >= SLOW_START_MS;
+  const seconds = Math.floor(elapsed / 1000);
+  // Fills over the usual minute, then creeps so it never looks finished before it is
+  const progress = Math.min(95, (elapsed / EXPECTED_WAKE_MS) * 85 + (elapsed > EXPECTED_WAKE_MS ? 5 : 0));
   return (
-    <div className="flex flex-col gap-md" role="status">
-      {slow && <BotBubble>Just opening up for you. This can take up to a minute, thanks for waiting!</BotBubble>}
-      <TypingIndicator />
+    <div className="flex flex-col gap-md" role="status" aria-live="polite">
+      {slow ? (
+        <div className="flex items-end gap-sm max-w-[92%] lg:max-w-[85%]">
+          <BotAvatar />
+          <div className="bg-surface lg:bg-cream rounded-xl rounded-bl-sm border border-border-subtle px-lg py-md shadow-sm lg:shadow-none min-w-0 flex flex-col gap-sm">
+            <p className="font-body text-body-md text-espresso break-words">
+              Sorry for any inconvenience. Our services are waking up and will be ready in just a minute.
+            </p>
+            <div className="flex items-center gap-sm">
+              <div className="flex-1 h-1.5 rounded-full bg-surface-warm overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-terracotta transition-[width] duration-1000 ease-linear"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+              <span className="font-mono text-label-sm text-taupe-accessible tabular-nums">{seconds}s</span>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <TypingIndicator />
+      )}
     </div>
   );
 }
@@ -96,7 +121,6 @@ function CafesLoading() {
 export default function ChatOpening({ cafes, cafesLoading, cafe, onSelectCafe, sessionId, specials, onAdd, onAsk, disabled }) {
   return (
     <section className="flex flex-col gap-md" aria-label="Welcome">
-      <BotBubble>Hi, welcome! I&apos;m your cafe assistant. I can help you find something tasty and get your order ready.</BotBubble>
       {cafesLoading ? <CafesLoading /> : <BotBubble>Select which cafe you are in:</BotBubble>}
 
       {!cafesLoading && !cafe && <CafePicker cafes={cafes} onSelect={onSelectCafe} />}

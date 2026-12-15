@@ -53,6 +53,11 @@ function getFriendlyCancelError(err) {
   return "We're having trouble reaching the cafe server right now. Please try again in a moment.";
 }
 
+const WAKE_UP_WINDOW_MS = 90000;
+const WAKE_UP_RETRY_MS = 3000;
+const WAKE_UP_FAILED =
+  "Sorry for any inconvenience. Our services will be back in just a minute, and then you can try again. Click Retry connection below.";
+
 // URL slug for a cafe name, e.g. "Wok & Whisk" -> "wok-and-whisk"
 export function toCafeSlug(name) {
   return (name || "")
@@ -69,24 +74,44 @@ export default function OrderingPage() {
   const [cafesLoading, setCafesLoading] = useState(true);
   const [cafesError, setCafesError] = useState(null);
 
-  const loadCafes = useCallback(() => {
+  // The free server sleeps when idle and takes about a minute to wake, so keep trying quietly
+  // for a while before asking the customer to retry
+  const loadAttempt = useRef(0);
+  const loadCafes = useCallback(async () => {
+    const attempt = ++loadAttempt.current;
     setCafesLoading(true);
     setCafesError(null);
-    getCafes()
-      .then((list) => {
-        const items = list || [];
+    const deadline = Date.now() + WAKE_UP_WINDOW_MS;
+    while (attempt === loadAttempt.current) {
+      try {
+        const items = (await getCafes()) || [];
+        if (attempt !== loadAttempt.current) return;
         setCafes(items);
         // Old links name the cafe as /?cafe=<id>
         const requestedId = (new URLSearchParams(window.location.search).get("cafe") || "").trim().toUpperCase();
         const match = requestedId && items.find((c) => c.id.toUpperCase() === requestedId);
         if (match) window.history.replaceState(null, "", `/${toCafeSlug(match.name)}`);
-      })
-      .catch((err) => setCafesError(err.message || "Could not load cafes."))
-      .finally(() => setCafesLoading(false));
+        setCafesLoading(false);
+        return;
+      } catch (err) {
+        if (attempt !== loadAttempt.current) return;
+        // A real answer from the server (not a timeout or gateway error) will not fix itself
+        const wakingUp = !err.status || [502, 503, 504].includes(err.status);
+        if (!wakingUp || Date.now() >= deadline) {
+          setCafesError(wakingUp ? WAKE_UP_FAILED : err.message || "Could not load cafes.");
+          setCafesLoading(false);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, WAKE_UP_RETRY_MS));
+      }
+    }
   }, []);
 
   useEffect(() => {
     loadCafes();
+    return () => {
+      loadAttempt.current++;
+    };
   }, [loadCafes]);
 
   // The address bar decides the cafe, so links and the back button work too
@@ -419,7 +444,7 @@ export default function OrderingPage() {
               <Icon name="chevron-up" className="w-4 h-4 text-taupe-accessible rotate-180 absolute right-0 pointer-events-none" />
             </div>
             ) : (
-              <h1 className="font-headline text-title-md lg:text-title-lg text-espresso">Cafe Assistant</h1>
+              <h1 className="font-headline text-title-md lg:text-title-lg text-espresso">No Talk Only Food</h1>
             )}
             <p className="font-body text-body-sm text-taupe-accessible truncate">
               {isClosed || completedOrder ? (
@@ -485,7 +510,11 @@ export default function OrderingPage() {
             <div ref={scrollRef} className="flex-1 overflow-y-auto">
               <div className="max-w-2xl mx-auto lg:max-w-none px-lg py-lg lg:p-xl flex flex-col gap-lg">
                 {cafesError ? (
-                  <ErrorCard title="Unable to Connect" message={cafesError} onRetry={loadCafes} />
+                  <ErrorCard
+                    title={cafesError === WAKE_UP_FAILED ? "Still waking up" : "Unable to Connect"}
+                    message={cafesError}
+                    onRetry={loadCafes}
+                  />
                 ) : (
                   <ChatOpening
                     cafes={cafes}
@@ -703,7 +732,7 @@ function ErrorCard({ title, message, onRetry }) {
         className="min-h-[44px] w-full px-xl py-md rounded-md bg-primary text-on-primary hover:bg-terracotta-hover active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 transition-colors duration-state-change inline-flex items-center justify-center gap-sm shadow-sm cursor-pointer"
       >
         <Icon name="refresh-cw" className="w-4 h-4" />
-        <span className="font-label text-label-lg">Retry Connection</span>
+        <span className="font-label text-label-lg">Retry connection</span>
       </button>
     </section>
   );
