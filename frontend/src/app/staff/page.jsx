@@ -7,6 +7,7 @@ import {
 } from "../../lib/api";
 import StaffOrdersSection from "../../components/StaffOrdersSection";
 import StaffMenuSection from "../../components/StaffMenuSection";
+import StaffMenuAvailability from "../../components/StaffMenuAvailability";
 import StaffLogin from "../../components/StaffLogin";
 import StaffHeader from "../../components/StaffHeader";
 import Icon from "../../components/Icon";
@@ -87,6 +88,10 @@ export default function StaffPage() {
   const [menu, setMenu] = useState([]);
   const [reviewItems, setReviewItems] = useState([]);
   const [newOrderIds, setNewOrderIds] = useState(() => new Set());
+  const [pendingToggleIds, setPendingToggleIds] = useState(() => new Set());
+
+  // Availability values flipped optimistically and still in flight, so a poll can't undo them mid-request.
+  const pendingAvailabilityRef = useRef(new Map());
 
   // Order ids seen in the last load (null before the first one, so the initial list isn't flagged as new).
   const knownOrderIdsRef = useRef(null);
@@ -97,6 +102,8 @@ export default function StaffPage() {
     highlightTimersRef.current.forEach(clearTimeout);
     highlightTimersRef.current = [];
     setNewOrderIds(new Set());
+    pendingAvailabilityRef.current.clear();
+    setPendingToggleIds(new Set());
     setOrders([]);
     setMenu([]);
     setReviewItems([]);
@@ -133,7 +140,8 @@ export default function StaffPage() {
       const list = o || [];
       flagNewOrders(list);
       setOrders(list);
-      setMenu(m || []);
+      const pending = pendingAvailabilityRef.current;
+      setMenu((m || []).map((it) => (pending.has(it.id) ? { ...it, is_available: pending.get(it.id) } : it)));
       setReviewItems(r || []);
       setLastUpdated(new Date());
       setLoadError("");
@@ -260,16 +268,39 @@ export default function StaffPage() {
     }
   };
 
+  // Optimistic: flip the switch at once, confirm with the server's copy, roll back if it fails.
   const handleToggleAvailability = async (item) => {
+    if (pendingAvailabilityRef.current.has(item.id)) return;
+    const next = !item.is_available;
+    const setAvailability = (id, value) =>
+      setMenu((prev) => prev.map((it) => (it.id === id ? { ...it, is_available: value } : it)));
+
     setActionError("");
-    setBusyItemId(item.id);
+    pendingAvailabilityRef.current.set(item.id, next);
+    setPendingToggleIds((prev) => new Set(prev).add(item.id));
+    setAvailability(item.id, next);
     try {
-      await staffToggleAvailability(token, item.id, !item.is_available);
-      await loadData(token);
+      const updated = await staffToggleAvailability(token, item.id, next);
+      pendingAvailabilityRef.current.delete(item.id);
+      if (updated?.id === item.id) {
+        setMenu((prev) => prev.map((it) => (it.id === item.id ? { ...it, ...updated } : it)));
+      }
     } catch (err) {
-      setActionError(err.message || "Could not update item availability.");
+      pendingAvailabilityRef.current.delete(item.id);
+      setAvailability(item.id, item.is_available);
+      if (err.status === 401) {
+        await loadData(token);
+      } else if (isConnectionError(err)) {
+        setActionError(`Couldn't reach the server, so "${item.name}" is still ${item.is_available ? "available" : "unavailable"}. Please try again.`);
+      } else {
+        setActionError(`Could not update "${item.name}": ${err.message || "please try again."}`);
+      }
     } finally {
-      setBusyItemId(null);
+      setPendingToggleIds((prev) => {
+        const s = new Set(prev);
+        s.delete(item.id);
+        return s;
+      });
     }
   };
 
@@ -280,6 +311,7 @@ export default function StaffPage() {
   }
 
   const activeCount = orders.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
+  const availableCount = menu.filter((it) => it.is_available).length;
 
   return (
     <div className="min-h-screen bg-cream">
@@ -313,13 +345,21 @@ export default function StaffPage() {
             active={tab === "menu"}
             onClick={() => setTab("menu")}
             label="Menu"
+            count={availableCount}
+            countClass="bg-sage-tint text-on-sage-tint"
+            controls="staff-panel-menu"
+          />
+          <TabButton
+            active={tab === "review"}
+            onClick={() => setTab("review")}
+            label="Needs Review"
             count={reviewItems.length}
             countClass="bg-amber-tint text-on-amber-tint"
-            controls="staff-panel-menu"
+            controls="staff-panel-review"
           />
         </nav>
 
-        {tab === "orders" ? (
+        {tab === "orders" && (
           <div id="staff-panel-orders" role="tabpanel">
             <StaffOrdersSection
               orders={orders}
@@ -328,15 +368,15 @@ export default function StaffPage() {
               onUpdateStatus={handleUpdateStatus}
             />
           </div>
-        ) : (
-          <div id="staff-panel-menu" role="tabpanel" className="space-y-6">
-            <StaffMenuSection
-              reviewItems={reviewItems}
-              menu={menu}
-              busyItemId={busyItemId}
-              onApproveReview={handleApproveReview}
-              onToggleAvailability={handleToggleAvailability}
-            />
+        )}
+        {tab === "menu" && (
+          <div id="staff-panel-menu" role="tabpanel">
+            <StaffMenuAvailability menu={menu} pendingIds={pendingToggleIds} onToggle={handleToggleAvailability} />
+          </div>
+        )}
+        {tab === "review" && (
+          <div id="staff-panel-review" role="tabpanel">
+            <StaffMenuSection reviewItems={reviewItems} busyItemId={busyItemId} onApproveReview={handleApproveReview} />
           </div>
         )}
       </main>

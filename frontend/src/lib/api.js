@@ -137,8 +137,9 @@ export const staffUpdateOrderStatus = (token, orderId, status) =>
     body: JSON.stringify({ status }),
   });
 
-export const staffGetMenu = (token) =>
-  request("/staff/menu", { headers: { Authorization: `Bearer ${token}` } });
+// The backend caps a page of staff menu items at 200.
+export const staffGetMenu = (token, limit = 200) =>
+  request(`/staff/menu?limit=${limit}`, { headers: { Authorization: `Bearer ${token}` } });
 
 export const staffToggleAvailability = (token, itemId, isAvailable) =>
   request(`/staff/menu/${itemId}/availability`, {
