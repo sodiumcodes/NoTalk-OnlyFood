@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Dialog from "./Dialog";
 import Icon from "./Icon";
 import StatusBadge from "./StatusBadge";
@@ -31,6 +31,14 @@ export default function OrderHistoryModal({ isOpen, onClose, orders = [], onCanc
       setView("error");
     }
   };
+
+  // When staff move the open order along, the detail view follows (and the cancel option goes away).
+  const liveStatus = selectedOrder && orders.find((o) => o.order_id === selectedOrder.order_id)?.status;
+  useEffect(() => {
+    if (liveStatus && liveStatus !== "placed") {
+      setSelectedOrder((prev) => (prev && prev.status !== liveStatus ? { ...prev, status: liveStatus } : prev));
+    }
+  }, [liveStatus]);
 
   const handleCancelFromModal = async (order) => {
     const updated = await onCancelOrder?.(order);
@@ -110,7 +118,10 @@ export default function OrderHistoryModal({ isOpen, onClose, orders = [], onCanc
                   <span className="font-body text-body-sm text-taupe-accessible tabular-nums">
                     {ord.order_type === "dine_in" ? "Dine-In" : "Takeaway"} • {formatOrderWhen(ord.created_at)}
                   </span>
-                  <span className="font-label text-label-sm text-primary">View details →</span>
+                  <span className="flex items-center gap-sm shrink-0">
+                    {ord.status && <StatusBadge status={ord.status} />}
+                    <span className="font-label text-label-sm text-primary">View details →</span>
+                  </span>
                 </div>
               </button>
             ))}

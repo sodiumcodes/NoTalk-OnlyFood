@@ -2,6 +2,7 @@
 
 import Icon from "./Icon";
 import CancelOrderButton from "./CancelOrderButton";
+import StatusBadge from "./StatusBadge";
 import { formatPrice, orderTypeLabel } from "../lib/format";
 
 // Order placed screen with payment note and receipt-style summary (design screen G)
@@ -26,6 +27,12 @@ export default function OrderConfirmation({ order, notice = null, onReset, onCan
           <p className="font-label text-label-lg text-taupe-accessible tabular-nums">
             Order #{order.order_id} • {orderTypeLabel(order).replace("Dine-In • ", "")}
           </p>
+          {!isCancelled && order.status && order.status !== "placed" && (
+            <div className="flex items-center gap-sm">
+              <span className="font-body text-body-sm text-taupe-accessible">Status:</span>
+              <StatusBadge status={order.status} />
+            </div>
+          )}
         </div>
 
         {notice && (
