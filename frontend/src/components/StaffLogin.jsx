@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import Icon from "./Icon";
 
 // Turns an API error into a message a staff member can act on.
@@ -122,10 +121,6 @@ export default function StaffLogin({ onLogin }) {
           </button>
         </form>
       </section>
-
-      <Link href="/" className="font-label text-label-md text-taupe-accessible hover:text-espresso transition-colors duration-state-change">
-        ← Back to ordering
-      </Link>
     </div>
   );
 }

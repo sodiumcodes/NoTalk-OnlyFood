@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import CartItem from "./CartItem";
 import Icon from "./Icon";
 import UnavailableItems from "./UnavailableItems";
+import AllergyIndicator from "./AllergyIndicator";
 import { formatPrice } from "../lib/format";
 
 // Cart: persistent 320px sidebar on desktop, bottom sheet on mobile (design screens C and E)
@@ -19,6 +20,9 @@ export default function CartPanel({
   onCheckout,
   disabled,
   completedOrder = null,
+  allergens = [],
+  onEditAllergies = null,
+  allergyEditSecondsLeft = null,
 }) {
   // After checkout the panel shows the placed order (read-only) with its cancel window
   const isOrderPlaced = Boolean(completedOrder);
@@ -134,6 +138,18 @@ export default function CartPanel({
         </div>
 
         <footer className="p-lg lg:pt-md lg:mx-lg lg:px-0 border-t border-border-subtle bg-surface flex flex-col gap-md">
+          {/* A placed order shows the allergies sent with it; otherwise the visit's current ones, editable */}
+          {isOrderPlaced ? (
+            <AllergyIndicator allergens={completedOrder.declared_allergens} compact />
+          ) : (
+            <AllergyIndicator
+              allergens={allergens}
+              onEdit={onEditAllergies}
+              secondsLeft={allergyEditSecondsLeft}
+              disabled={disabled}
+              compact
+            />
+          )}
           <div className="flex items-center justify-between">
             <span className="font-body text-body-md text-taupe-accessible">Order Total</span>
             <span className="font-title text-title-lg text-espresso tabular-nums">{formatPrice(displayTotal || 0)}</span>

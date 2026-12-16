@@ -66,7 +66,11 @@ Order identification: dine-in requires a table number; takeaway requires a name 
 - FR-14: Staff can list incoming orders and move them forward: placed, preparing, ready, completed.
 - FR-14a: Customers can cancel their own order while it is still `placed`, within a short window (default 120 seconds).
 - FR-15: Staff can toggle item availability without re-embedding.
-- FR-16: Staff can see menu items flagged for review (inferred fields, especially allergens).
+- FR-16: Staff can see menu items flagged for review (inferred fields, especially allergens). Confirming an item ("Looks right") marks every field on it as checked; editing changes only the fields staff touched, and a diet reason or category can be cleared.
+- FR-16a: Each staff account belongs to one cafe and can only see and change that cafe's orders and menu.
+- FR-16b: Staff see the customer's declared allergies on each order and each dish's allergens, with dishes that contain a declared allergen flagged.
+- FR-16c: Customers get an in-app notification when staff move their order to preparing, ready (collect from the counter, or staff will bring it to the table) or completed.
+- FR-16d: Customers can always see and edit the allergies they declared, and see them on their placed orders.
 
 ### Menu ingestion
 - FR-17: Menus loaded from per-cafe Excel workbooks in `data/*.xlsx` (`Cafe` and `Menu` sheets; `Column Guide` ignored).
@@ -92,7 +96,7 @@ Order identification: dine-in requires a table number; takeaway requires a name 
 - **Idempotency:** duplicate Confirm submissions/retries with the same idempotency key must not create multiple orders.
 - **Privacy/retention:** retain chat messages and customer contact details for 30 days by default, then delete/anonymize them through a scheduled cleanup process. Make the period configurable and resolve any exceptions before launch.
 - **Maintainability:** embedding provider and LLM provider each behind a small interface (`EmbeddingService`, `llm_router`).
-- **Privacy:** contact details are used only for staff identification.
+- **Privacy:** contact details are used only for staff identification. Declared allergies are health data: they are copied onto the order only so the kitchen can see them, and cleared with contact details after the retention period.
 
 ## 8. Success metrics
 
