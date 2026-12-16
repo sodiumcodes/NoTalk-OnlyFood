@@ -200,7 +200,9 @@ Menu items with their staff-facing fields.
 Items with `needs_review = true` and their inferred fields.
 
 ### `PATCH /api/v1/staff/menu/{item_id}`
-Correct `allergens`, `diet_label`, `diet_reason` or `category`, and set `needs_review`. Corrected fields are removed from `inferred_fields`; changed semantic text is re-embedded in the background.
+Correct `allergens`, `diet_label`, `diet_reason` or `category`, and set `needs_review` (default `false`). Only the fields sent are changed: `{ "needs_review": false }` alone confirms the item as it is. Sending `diet_reason` or `category` as `null` or blank text clears it; `allergens: null` means "not specified" and `[]` means "none"; `diet_label` can't be cleared (use `"unclear"`).
+
+`inferred_fields`: when the item ends up reviewed (`needs_review` false), it is cleared to `[]`, because staff have checked every field. If `needs_review` stays `true`, only the edited fields are removed. Changed semantic text is re-embedded in the background.
 
 ## Utility
 

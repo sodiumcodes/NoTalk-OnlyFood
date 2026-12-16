@@ -173,30 +173,30 @@ def review_menu_item(
     if not item:
         raise MenuItemNotFoundError(f"Menu item {item_id} not found.")
 
-    allowed = {
-        "allergens",
-        "diet_label",
-        "diet_reason",
-        "category",
-    }
-
     # Retrieve the fields whose values were originally inferred by the system.
     inferred = set(item.inferred_fields or [])
 
-    # Apply staff corrections to the permitted fields.
-    for field in allowed:
-        if field in updates and updates[field] is not None:
-            setattr(item, field, updates[field])
+    # Apply staff corrections. A field present in `updates` was sent by staff, so an explicit null
+    # (or blank text) clears it; a field that was not sent is left alone.
+    for field in ("allergens", "diet_label", "diet_reason", "category"):
+        if field not in updates:
+            continue
+        value = updates[field]
+        if field in ("diet_reason", "category") and isinstance(value, str):
+            value = value.strip() or None
+        if field == "diet_label" and value is None:
+            continue  # diet_label is required; "unclear" is the way to say "don't know"
+        setattr(item, field, value)
 
-            # Remove corrected fields from the inferred fields list
-            # because their values have now been explicitly reviewed.
-            inferred.discard(field)
-
-    # Save the remaining fields that still contain inferred values.
-    item.inferred_fields = list(inferred)
+        # A corrected field is no longer an inferred value.
+        inferred.discard(field)
 
     # Update the review flag. By default, the item is marked as reviewed.
     item.needs_review = updates.get("needs_review", False)
+
+    # Marking an item reviewed means staff checked every field shown to them, so nothing on it is
+    # still an unconfirmed inference. While it stays under review, only edited fields are cleared.
+    item.inferred_fields = [] if not item.needs_review else sorted(inferred)
 
     # Embedding text only includes name, category, description, and allergens.
     item_dict = {

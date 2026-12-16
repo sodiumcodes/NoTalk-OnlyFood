@@ -89,6 +89,47 @@ def test_menu_review_and_content_hash():
     assert res.needs_review is False and "diet_label" not in res.inferred_fields and hash_changed is True
 
 
+def _review_item(**overrides):
+    fields = dict(
+        id=3, cafe_id="CAFE001", name="Margherita Pizza", description="Tomato, mozzarella and basil", price=Decimal("269.00"),
+        category="Pizza", diet_label="veg", diet_reason="Mozzarella pizza", allergens=["gluten", "milk"], is_available=True,
+        inferred_fields=["diet_label", "allergens"], needs_review=True, content_hash="h", deleted_at=None,
+    )
+    fields.update(overrides)
+    return MenuItem(**fields)
+
+
+def test_confirming_review_clears_all_inferred_fields():
+    db = MagicMock()
+    item = _review_item()
+    db.scalar.return_value = item
+    res, _ = staff_service.review_menu_item(db, 3, {"needs_review": False}, cafe_id="CAFE001")
+    assert res.needs_review is False and res.inferred_fields == []
+    # "Looks right" changes no values.
+    assert item.diet_label == "veg" and item.diet_reason == "Mozzarella pizza" and item.allergens == ["gluten", "milk"]
+
+
+def test_edit_kept_under_review_only_clears_edited_field():
+    db = MagicMock()
+    db.scalar.return_value = _review_item()
+    res, _ = staff_service.review_menu_item(db, 3, {"diet_label": "egg", "needs_review": True}, cafe_id="CAFE001")
+    assert res.needs_review is True and res.inferred_fields == ["allergens"]
+
+
+def test_diet_reason_and_category_can_be_cleared():
+    db = MagicMock()
+    item = _review_item()
+    db.scalar.return_value = item
+    staff_service.review_menu_item(db, 3, {"diet_reason": None, "category": "   ", "needs_review": False}, cafe_id="CAFE001")
+    assert item.diet_reason is None and item.category is None
+
+    # A null diet_label is ignored (the column is required); fields that weren't sent stay as they were.
+    item = _review_item()
+    db.scalar.return_value = item
+    staff_service.review_menu_item(db, 3, {"diet_label": None, "needs_review": False}, cafe_id="CAFE001")
+    assert item.diet_label == "veg" and item.category == "Pizza" and item.diet_reason == "Mozzarella pizza"
+
+
 @pytest.mark.parametrize(
     "bad_secret",
     [None, "", "short-secret", "dev-staff-jwt-secret-change-in-prod"],

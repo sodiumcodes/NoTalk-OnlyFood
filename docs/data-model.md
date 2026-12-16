@@ -28,6 +28,8 @@ Validation: reject a bad file as a whole with file and row errors; other valid f
 
 Diet classification (`diet_label`: `veg` / `non_veg` / `egg` / `unclear`, plus `diet_reason`) is inferred from the description by the LLM during ingestion, recorded in `inferred_fields`, and flagged with `needs_review = true`. Items whose description mentions a known allergen missing from `allergens` are also flagged for review.
 
+When staff mark an item reviewed (`needs_review = false`), they have checked every field shown to them, so `inferred_fields` is cleared to `{}`. An edit that leaves the item under review only removes the edited fields from `inferred_fields`.
+
 ## 3. Postgres schema
 
 ```sql

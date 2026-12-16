@@ -99,8 +99,9 @@ function ReviewEditor({ item, busy, onSave, onCancel }) {
     const payload = { needs_review: false };
     if (!sameAllergens(allergens, item.allergens)) payload.allergens = allergens;
     if (dietLabel !== (item.diet_label || "unclear")) payload.diet_label = dietLabel;
-    if (dietReason.trim() !== (item.diet_reason || "")) payload.diet_reason = dietReason.trim();
-    if (category.trim() !== (item.category || "")) payload.category = category.trim();
+    // An emptied text field is sent as null, which clears it.
+    if (dietReason.trim() !== (item.diet_reason || "")) payload.diet_reason = dietReason.trim() || null;
+    if (category.trim() !== (item.category || "")) payload.category = category.trim() || null;
     return payload;
   };
 
