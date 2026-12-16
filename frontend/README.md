@@ -27,7 +27,10 @@ npm run build    # production build check
 | Path | What it is |
 |---|---|
 | `src/app/page.jsx` | The ordering page: cafe choice, chat, cart, checkout and cancel. Also served at `/<cafe-slug>` through `src/app/[cafeSlug]/page.jsx`. |
-| `src/app/staff/page.jsx` | Staff login, orders and menu tools |
+| `src/app/staff/page.jsx` | Staff portal: login, Orders / Menu / Needs Review tabs, 15 s polling |
+| `src/components/StaffLogin.jsx`, `StaffHeader.jsx`, `StaffOrdersSection.jsx`, `StaffMenuAvailability.jsx`, `StaffReviewQueue.jsx` | Staff portal screens |
+| `src/components/AllergyIndicator.jsx` | "Your allergies: …" strip with Edit (chat footer on phones, cart panel on desktop, orders) |
+| `src/hooks/useOrderStatusWatcher.js`, `src/components/OrderStatusToasts.jsx` | Order status polling and in-app notifications |
 | `src/components/ChatOpening.jsx` | Opening of every visit: welcome, cafe picker, today's specials, per-cafe starter buttons, and the "waking up" notice |
 | `src/components/AllergyCheck.jsx` | Allergy pop-up shown by "Review & Order" |
 | `src/components/OrderModal.jsx` | Dine-in / takeaway form and order confirmation |

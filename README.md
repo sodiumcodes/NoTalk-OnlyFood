@@ -13,11 +13,18 @@ A chat-first ordering assistant for multiple cafes. A customer picks the cafe th
 - **Natural-language search.** "Something spicy and vegetarian under 250" runs semantic search over the menu, filtered by structured data (cafe, availability, diet, declared allergens, price).
 - **Cart** with quantity steppers and per-dish special requests, edited directly without an LLM round trip and protected by optimistic version checks.
 - **Allergy check at checkout.** "Review & Order" shows each dish's listed allergens next to a list of allergens to avoid; dishes that clash are highlighted.
+- **Your allergies, always visible.** The allergies a customer declares (at checkout or in chat) show as "Your allergies: …" above the chat box on phones and in the cart panel on desktop, with an Edit button. They are copied onto the order, shown on the confirmation screen and in My Orders, and passed to the kitchen.
+- **Order updates.** When staff move an order to preparing, ready or completed, the customer gets an in-app notification ("Order #12 is ready! Kindly collect it from the counter.", or that staff will bring it to their table for dine-in), the order screen and My Orders update, and the cancel option disappears once the kitchen has started.
 - **Dine-in or takeaway** order form, idempotent order placement, a short window to cancel an order, and "My Orders" to look back at orders from this device.
 - **Cold-start friendly.** The free Render backend sleeps when idle. The page retries quietly for up to 90 seconds, shows a progress bar and a "waking up" note after 5 seconds, and offers a "Retry connection" button only if the server is still down.
 
 **Staff** (`/staff`)
-- Cafe-scoped login, an order list with status updates, menu availability toggles and a review queue for inferred menu data (especially allergens).
+- **One cafe per login.** Each staff account belongs to exactly one cafe and only ever sees that cafe's orders and menu; the account is re-checked against the database on every request.
+- **Orders.** Live order cards (refreshed every 15 seconds, new orders highlighted, waiting count in the browser tab) with filters by status, and one-tap moves from placed to preparing, ready and completed. Each card shows the customer's declared allergies and every dish's allergens, and flags dishes that contain a declared allergen.
+- **Menu.** Search, filter and switch dishes available or unavailable, grouped by category, with their allergens.
+- **Needs Review.** Dishes whose diet label was inferred by the AI, allergens first. "Looks right" confirms the dish as it is; "Edit" corrects allergens, diet, diet reason or category.
+
+**Try the staff portal:** open `/staff` and sign in as `filterflame.staff` with password `Tamarind-Velvet5609%` (Filter & Flame).
 
 ## How the chat works
 
@@ -48,13 +55,13 @@ cafe-chatbot/
 ├── backend/
 │   ├── app/              # FastAPI app: api/, llm/ (LangGraph graph, nodes, router), services/, database/
 │   ├── alembic/          # database migrations
-│   ├── scripts/          # ingest_menu, generate_embeddings, seed_staff, cleanup_retention
+│   ├── scripts/          # ingest_menu, generate_embeddings, seed_staff, fix_menu_diet_data, cleanup_retention
 │   ├── tests/            # pytest unit tests and e2e tests
 │   ├── docker-compose.yml  # local Postgres with pgvector (port 53257)
 │   └── .env.example
 ├── frontend/
 │   ├── src/app/          # ordering page (also served at /<cafe-slug>) and /staff
-│   ├── src/components/   # chat, cards, cart, allergy check, order modal, history
+│   ├── src/components/   # chat, cards, cart, allergy check, order modal, history, order updates, staff portal
 │   └── .env.example
 ├── design/               # design system and screen mock-ups
 └── data/                 # one sample menu workbook per cafe (never real customer data)
@@ -126,8 +133,10 @@ cd backend
 python -m scripts.ingest_menu --dry-run   # validate all data/*.xlsx files first
 python -m scripts.ingest_menu             # ingest all cafes and infer diet labels
 python -m scripts.generate_embeddings     # embed new or changed dishes
-python -m scripts.seed_staff              # staff_<cafe_id> logins for /staff
+python -m scripts.seed_staff              # one /staff login per cafe; prints each new password once
 ```
+
+The AI's diet answer is only accepted when it names the dish it belongs to, so a reason can't land on the wrong dish. `python -m scripts.fix_menu_diet_data` (with `--dry-run` first) corrects labels found wrong in the December 2026 menu audit on databases loaded before that fix.
 
 Ingestion is idempotent per `(cafe_id, name)` and runs each file in its own transaction. Dishes missing from a re-ingested sheet are marked unavailable rather than deleted. Dishes flagged `needs_review` appear in the `/staff` review queue. Toggling availability does not need re-embedding.
 
@@ -135,7 +144,7 @@ Ingestion is idempotent per `(cafe_id, name)` and runs each file in its own tran
 
 - **Frontend (Vercel):** set `NEXT_PUBLIC_API_URL` to the Render backend URL.
 - **Backend (Render):** set the backend environment variables, including `DATABASE_URL` for Neon and `CORS_ORIGINS` with the Vercel domain. Render deploys from `main`; after merging backend changes, make sure the latest commit is deployed, or new routes will answer `404 Not Found`.
-- **Database (Neon):** run `alembic upgrade head` and the menu scripts against the Neon database.
+- **Database (Neon):** run `alembic upgrade head` and the menu scripts against the Neon database. `alembic upgrade head` is needed after every deploy that adds a migration (for example the one that stores declared allergies on orders).
 - The free Render instance sleeps after inactivity; the first request can take about a minute, which the frontend handles as described above.
 
 ## Tests
@@ -173,4 +182,4 @@ Run the retention cleanup daily (cron or Windows Task Scheduler) from `backend/`
 python -m scripts.cleanup_retention
 ```
 
-It deletes chat messages and clears order contact details and saved preferences after `RETENTION_DAYS` (30).
+It deletes chat messages and clears order contact details, allergies saved on orders and saved preferences after `RETENTION_DAYS` (30).

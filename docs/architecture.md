@@ -15,7 +15,7 @@ Next.js frontend  ──HTTP──▶  FastAPI backend ──▶ LangGraph (orde
 
 | Component | Responsibility |
 |---|---|
-| Frontend | Cafe picker and header switcher, per-cafe theme colours and starter buttons, chat UI, suggestion cards, diet/allergy option chips, cart panel, allergy check at checkout, dine-in/takeaway form and Confirm button, order cancel and "My Orders", cold-start retry, staff page |
+| Frontend | Cafe picker and header switcher, per-cafe theme colours and starter buttons, chat UI, suggestion cards, diet/allergy option chips, "Your allergies" strip, cart panel, allergy check at checkout, dine-in/takeaway form and Confirm button, order cancel and "My Orders", in-app order updates, cold-start retry, staff portal (orders, menu, review queue) |
 | FastAPI | Endpoints, session handling, validation, cart mutations, idempotent order placement, staff endpoints |
 | LangGraph | Conversation state machine: intent routing, retrieval, data answers, cart actions by chat, reply generation |
 | `llm_router` | Ordered model list from config; fallback on rate limits, timeouts, connection errors and 5xx; logs fallbacks |
@@ -104,9 +104,19 @@ A UUID session ID is an opaque, hard-to-guess identifier, not authentication by 
 
 Staff log in with a username and password (`POST /api/v1/staff/login`, salted scrypt hashes in `staff_users`, created with `scripts/seed_staff.py`) and receive a JWT scoped to their cafe. Staff login is disabled until `JWT_SECRET_KEY` is set to a strong secret (at least 32 characters).
 
+Every staff request goes through `get_staff_cafe_id`: it verifies the token, loads the account from `staff_users` by its username, and rejects the request (`401`) if the account no longer exists or now belongs to a different cafe than the token says. The cafe from the database row is what every staff query filters on, so one cafe's staff get `404` for another cafe's orders and dishes. Staff responses never include a customer's order token.
+
+## 7a. Staff portal and order updates
+
+The staff page (`/staff`) has three tabs: **Orders** (status filters, moves along `placed → preparing → ready → completed` as allowed by the backend, a `409` reloads the list), **Menu** (availability switches, updated optimistically and rolled back on error) and **Needs Review** (inferred diet data). It polls every 15 seconds.
+
+When an order is placed, the allergies the customer declared in that visit (`sessions.preferences.allergens`) are copied to `orders.declared_allergens`. Staff order responses include them, plus each item's allergens from `menu_items`, so the kitchen sees clashes; the customer sees the same list on the confirmation screen and in My Orders.
+
+The customer page polls `GET /api/v1/orders/{id}` (with the order's token) every 15 seconds and on returning to the tab, for this device's active orders from the last 6 hours (at most 5), backing off when the server is unreachable. A status change shows an in-app notification, adds the message to the chat, and updates My Orders; the last seen status is kept with the order in local storage so a reload doesn't repeat it.
+
 ## 8. Data retention
 
-`scripts/cleanup_retention.py` (supports `--dry-run`) applies `RETENTION_DAYS` (default 30): it deletes old chat messages and fallback logs, deletes old sessions that never ordered with their carts, clears `orders.contact`, and clears `sessions.preferences` of sessions idle for the period. Order records stay. It should run on a schedule; decide and document any operational or legal exception before launch.
+`scripts/cleanup_retention.py` (supports `--dry-run`) applies `RETENTION_DAYS` (default 30): it deletes old chat messages and fallback logs, deletes old sessions that never ordered with their carts, clears `orders.contact` and `orders.declared_allergens`, and clears `sessions.preferences` of sessions idle for the period. Order records stay. It should run on a schedule; decide and document any operational or legal exception before launch.
 
 ## 9. Model routing
 
