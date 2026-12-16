@@ -17,7 +17,7 @@ def test_jwt_auth_and_password_hashing(monkeypatch):
     assert security.verify_password("s3cr3t", pw_hash) is True
     assert security.verify_password("wrong", pw_hash) is False
 
-    token = security.create_staff_token("staff_cafe001", "CAFE001")
+    token = security.create_staff_token("junipergrain.staff", "CAFE001")
     assert security.verify_staff_token(f"Bearer {token}") == "CAFE001"
 
     with pytest.raises(HTTPException) as exc:
@@ -32,13 +32,13 @@ def test_jwt_auth_and_password_hashing(monkeypatch):
 def test_authenticate_staff(monkeypatch):
     monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", "test-secret-key-at-least-32-chars")
     db = MagicMock()
-    db.scalar.return_value = StaffUser(id=1, cafe_id="CAFE002", username="staff_cafe002", password_hash=security.hash_password("pass123"))
-    res = staff_service.authenticate_staff(db, "staff_cafe002", "pass123")
+    db.scalar.return_value = StaffUser(id=1, cafe_id="CAFE002", username="filterflame.staff", password_hash=security.hash_password("pass123"))
+    res = staff_service.authenticate_staff(db, "filterflame.staff", "pass123")
     assert res.cafe_id == "CAFE002"
     assert security.verify_staff_token(f"Bearer {res.access_token}") == "CAFE002"
 
     with pytest.raises(StaffAuthError):
-        staff_service.authenticate_staff(db, "staff_cafe002", "badpass")
+        staff_service.authenticate_staff(db, "filterflame.staff", "badpass")
 
 
 def test_order_listing_and_not_found():
@@ -136,11 +136,11 @@ def test_diet_reason_and_category_can_be_cleared():
 )
 def test_jwt_rejects_missing_default_or_short_secret(monkeypatch, bad_secret):
     monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", "valid-secret-key-at-least-32-chars")
-    token = security.create_staff_token("staff_cafe001", "CAFE001")
+    token = security.create_staff_token("junipergrain.staff", "CAFE001")
 
     monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", bad_secret)
     with pytest.raises(RuntimeError, match="at least 32 characters"):
-        security.create_staff_token("staff_cafe001", "CAFE001")
+        security.create_staff_token("junipergrain.staff", "CAFE001")
     with pytest.raises(HTTPException) as exc_info:
         security.verify_staff_token(f"Bearer {token}")
     assert exc_info.value.status_code == 401
@@ -172,10 +172,10 @@ def test_staff_order_shows_declared_and_dish_allergens():
 
 def test_staff_scope_comes_from_database(monkeypatch):
     monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", "test-secret-key-at-least-32-chars")
-    token = security.create_staff_token("staff_cafe002", "CAFE002")
+    token = security.create_staff_token("filterflame.staff", "CAFE002")
     db = MagicMock()
 
-    db.scalar.return_value = StaffUser(id=2, cafe_id="CAFE002", username="staff_cafe002", password_hash="x")
+    db.scalar.return_value = StaffUser(id=2, cafe_id="CAFE002", username="filterflame.staff", password_hash="x")
     assert security.get_staff_cafe_id(f"Bearer {token}", db) == "CAFE002"
 
     # Account deleted after the token was issued.
@@ -185,7 +185,7 @@ def test_staff_scope_comes_from_database(monkeypatch):
     assert exc.value.status_code == 401
 
     # Account moved to another cafe: the old token no longer grants access.
-    db.scalar.return_value = StaffUser(id=2, cafe_id="CAFE001", username="staff_cafe002", password_hash="x")
+    db.scalar.return_value = StaffUser(id=2, cafe_id="CAFE001", username="filterflame.staff", password_hash="x")
     with pytest.raises(HTTPException) as exc:
         security.get_staff_cafe_id(f"Bearer {token}", db)
     assert exc.value.status_code == 401
@@ -198,8 +198,8 @@ def test_cafe2_staff_cannot_reach_cafe1_order_or_menu_item(monkeypatch):
     from app.main import app
 
     monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", "test-secret-key-at-least-32-chars")
-    token = security.create_staff_token("staff_cafe002", "CAFE002")
-    staff = StaffUser(id=2, cafe_id="CAFE002", username="staff_cafe002", password_hash="x")
+    token = security.create_staff_token("filterflame.staff", "CAFE002")
+    staff = StaffUser(id=2, cafe_id="CAFE002", username="filterflame.staff", password_hash="x")
     statements = []
 
     def scalar(stmt):
@@ -249,3 +249,12 @@ def test_staff_login_is_rate_limited(monkeypatch):
     res_limited = client.post("/api/v1/staff/login", json={"username": "u", "password": "p"})
     assert res_limited.status_code == 429
     assert "Retry-After" in res_limited.headers
+
+
+def test_seed_usernames_come_from_cafe_names():
+    from scripts.seed_staff import generate_password, staff_username
+
+    assert staff_username("Juniper & Grain Cafe") == "junipergrain.staff"
+    assert staff_username("The Tandoor Table") == "tandoortable.staff"
+    pw = generate_password()
+    assert len(pw) >= 14 and any(c.isdigit() for c in pw) and pw != generate_password()
