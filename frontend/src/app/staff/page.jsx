@@ -7,16 +7,25 @@ import {
 } from "../../lib/api";
 import StaffOrdersSection from "../../components/StaffOrdersSection";
 import StaffMenuSection from "../../components/StaffMenuSection";
+import StaffLogin from "../../components/StaffLogin";
 
 const STAFF_TOKEN_KEY = "cafe_staff_jwt";
 const STAFF_CAFE_KEY = "cafe_staff_cafe_id";
+const STAFF_USERNAME_KEY = "cafe_staff_username";
 const POLL_INTERVAL_MS = 15000;
 
+function clearStoredSession() {
+  window.localStorage.removeItem(STAFF_TOKEN_KEY);
+  window.localStorage.removeItem(STAFF_CAFE_KEY);
+  window.localStorage.removeItem(STAFF_USERNAME_KEY);
+}
+
 export default function StaffPage() {
+  // False until localStorage has been read, so a logged-in user never sees the login card flash.
+  const [authChecked, setAuthChecked] = useState(false);
   const [token, setToken] = useState(null);
   const [cafeId, setCafeId] = useState("");
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  const [staffUsername, setStaffUsername] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState(null);
@@ -35,9 +44,9 @@ export default function StaffPage() {
       setError("");
     } catch (e) {
       if (e.status === 401) {
-        window.localStorage.removeItem(STAFF_TOKEN_KEY);
-        window.localStorage.removeItem(STAFF_CAFE_KEY);
+        clearStoredSession();
         setToken(null);
+        setStaffUsername("");
       } else {
         setError(e.message || "Failed to load staff data.");
       }
@@ -52,8 +61,10 @@ export default function StaffPage() {
     if (saved) {
       setToken(saved);
       setCafeId(savedCafe);
+      setStaffUsername(window.localStorage.getItem(STAFF_USERNAME_KEY) || "");
       loadData(saved);
     }
+    setAuthChecked(true);
   }, [loadData]);
 
   // Poll orders and menu every 15s while logged in so kitchen staff see new orders automatically.
@@ -63,23 +74,25 @@ export default function StaffPage() {
     return () => clearInterval(timer);
   }, [token, loadData]);
 
-  const handleLogin = async (e) => {
-    e.preventDefault();
+  // Errors propagate to StaffLogin, which shows them in friendly words.
+  const handleLogin = async (username, password) => {
+    const res = await staffLogin(username, password);
+    const name = res.username || username;
+    window.localStorage.setItem(STAFF_TOKEN_KEY, res.access_token);
+    window.localStorage.setItem(STAFF_CAFE_KEY, res.cafe_id);
+    window.localStorage.setItem(STAFF_USERNAME_KEY, name);
     setError("");
-    setLoading(true);
-    try {
-      const res = await staffLogin(username, password);
-      window.localStorage.setItem(STAFF_TOKEN_KEY, res.access_token);
-      window.localStorage.setItem(STAFF_CAFE_KEY, res.cafe_id);
-      setToken(res.access_token);
-      setCafeId(res.cafe_id);
-      setPassword("");
-      loadData(res.access_token);
-    } catch (err) {
-      setError(err.message || "Login failed");
-    } finally {
-      setLoading(false);
-    }
+    setToken(res.access_token);
+    setCafeId(res.cafe_id);
+    setStaffUsername(name);
+    loadData(res.access_token);
+  };
+
+  const handleLogout = () => {
+    clearStoredSession();
+    setToken(null);
+    setStaffUsername("");
+    setError("");
   };
 
   const handleUpdateStatus = async (orderId, nextStatus) => {
@@ -121,20 +134,10 @@ export default function StaffPage() {
     }
   };
 
+  if (!authChecked) return null;
+
   if (!token) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 p-4">
-        <form onSubmit={handleLogin} className="w-full max-w-sm bg-white p-6 rounded-xl border border-gray-200 shadow-sm space-y-3">
-          <h1 className="text-base font-bold text-gray-900">Staff Login</h1>
-          {error && <p className="text-xs text-red-600">{error}</p>}
-          <input type="text" placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} required className="w-full text-xs px-3 py-2 border rounded-lg" />
-          <input type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required className="w-full text-xs px-3 py-2 border rounded-lg" />
-          <button type="submit" disabled={loading} className="w-full py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 rounded-lg">
-            {loading ? "Signing In..." : "Sign In"}
-          </button>
-        </form>
-      </div>
-    );
+    return <StaffLogin onLogin={handleLogin} />;
   }
 
   return (
@@ -145,7 +148,7 @@ export default function StaffPage() {
           <button type="button" onClick={() => loadData(token)} disabled={loading} className="text-xs text-indigo-600 font-medium disabled:opacity-50">
             {loading ? "Refreshing..." : "Refresh"}
           </button>
-          <button type="button" onClick={() => { window.localStorage.removeItem(STAFF_TOKEN_KEY); window.localStorage.removeItem(STAFF_CAFE_KEY); setToken(null); }} className="text-xs text-red-600 font-semibold">
+          <button type="button" onClick={handleLogout} className="text-xs text-red-600 font-semibold">
             Logout
           </button>
         </div>
