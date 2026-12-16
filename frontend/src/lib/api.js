@@ -123,10 +123,12 @@ export const cancelCustomerOrder = (orderId, orderToken) =>
 export const staffLogin = (username, password) =>
   request("/staff/login", { method: "POST", body: JSON.stringify({ username, password }) });
 
-export const staffGetOrders = (token, status = "") =>
-  request(`/staff/orders${status ? `?status=${encodeURIComponent(status)}` : ""}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
+// Newest first; the backend caps a page at 100 orders.
+export const staffGetOrders = (token, status = "", limit = 100) => {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (status) params.set("status", status);
+  return request(`/staff/orders?${params}`, { headers: { Authorization: `Bearer ${token}` } });
+};
 
 export const staffUpdateOrderStatus = (token, orderId, status) =>
   request(`/staff/orders/${orderId}`, {

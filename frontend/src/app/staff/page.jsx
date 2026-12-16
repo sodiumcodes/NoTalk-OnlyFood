@@ -1,18 +1,23 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
-  staffLogin, staffGetOrders, staffUpdateOrderStatus,
+  getCafes, staffLogin, staffGetOrders, staffUpdateOrderStatus,
   staffGetMenu, staffToggleAvailability, staffGetReviewItems, staffReviewItem,
 } from "../../lib/api";
 import StaffOrdersSection from "../../components/StaffOrdersSection";
 import StaffMenuSection from "../../components/StaffMenuSection";
 import StaffLogin from "../../components/StaffLogin";
+import StaffHeader from "../../components/StaffHeader";
+import Icon from "../../components/Icon";
 
 const STAFF_TOKEN_KEY = "cafe_staff_jwt";
 const STAFF_CAFE_KEY = "cafe_staff_cafe_id";
 const STAFF_USERNAME_KEY = "cafe_staff_username";
 const POLL_INTERVAL_MS = 15000;
+const NEW_ORDER_HIGHLIGHT_MS = 10000;
+const BASE_TITLE = "Staff · No Talk Only Food";
+const ACTIVE_STATUSES = ["placed", "preparing", "ready"];
 
 function clearStoredSession() {
   window.localStorage.removeItem(STAFF_TOKEN_KEY);
@@ -20,40 +25,133 @@ function clearStoredSession() {
   window.localStorage.removeItem(STAFF_USERNAME_KEY);
 }
 
+function isConnectionError(e) {
+  return (e?.status === 503 || e?.status === 504) && !e?.detail;
+}
+
+function Banner({ tone = "error", children, onDismiss }) {
+  const styles =
+    tone === "warning"
+      ? "border-amber/40 bg-amber-tint text-on-amber-tint"
+      : "border-brick-red/30 bg-brick-red-tint text-on-brick-red-tint";
+  return (
+    <div role="alert" className={`rounded-xl border p-lg flex items-center justify-between gap-md ${styles}`}>
+      <div className="flex items-center gap-sm">
+        <Icon name="alert-circle" className={`w-5 h-5 shrink-0 ${tone === "warning" ? "text-amber" : "text-brick-red"}`} />
+        <span className="font-body text-body-md">{children}</span>
+      </div>
+      {onDismiss && (
+        <button type="button" onClick={onDismiss} className="font-label text-label-md underline cursor-pointer shrink-0">
+          Dismiss
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TabButton({ active, onClick, label, count, countClass, controls }) {
+  return (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={active}
+      aria-controls={controls}
+      onClick={onClick}
+      className={`min-h-[44px] px-lg py-sm rounded-full font-label text-label-lg inline-flex items-center gap-sm cursor-pointer transition-colors duration-state-change ${
+        active ? "bg-espresso text-on-primary" : "bg-surface border border-border-subtle text-espresso hover:bg-surface-warm"
+      }`}
+    >
+      <span>{label}</span>
+      {count > 0 && (
+        <span className={`px-2 py-0.5 rounded-full font-label text-label-sm tabular-nums ${countClass}`}>{count}</span>
+      )}
+    </button>
+  );
+}
+
 export default function StaffPage() {
   // False until localStorage has been read, so a logged-in user never sees the login card flash.
   const [authChecked, setAuthChecked] = useState(false);
   const [token, setToken] = useState(null);
   const [cafeId, setCafeId] = useState("");
+  const [cafeName, setCafeName] = useState("");
   const [staffUsername, setStaffUsername] = useState("");
-  const [error, setError] = useState("");
+  const [tab, setTab] = useState("orders");
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [updatingOrderId, setUpdatingOrderId] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
+  const [updating, setUpdating] = useState(null); // { orderId, status } while a status change runs
   const [busyItemId, setBusyItemId] = useState(null);
   const [orders, setOrders] = useState([]);
   const [menu, setMenu] = useState([]);
   const [reviewItems, setReviewItems] = useState([]);
+  const [newOrderIds, setNewOrderIds] = useState(() => new Set());
+
+  // Order ids seen in the last load (null before the first one, so the initial list isn't flagged as new).
+  const knownOrderIdsRef = useRef(null);
+  const highlightTimersRef = useRef([]);
+
+  const resetSessionState = useCallback(() => {
+    knownOrderIdsRef.current = null;
+    highlightTimersRef.current.forEach(clearTimeout);
+    highlightTimersRef.current = [];
+    setNewOrderIds(new Set());
+    setOrders([]);
+    setMenu([]);
+    setReviewItems([]);
+    setLastUpdated(null);
+    setLoadError("");
+    setActionError("");
+    setTab("orders");
+  }, []);
+
+  const flagNewOrders = useCallback((list) => {
+    const ids = list.map((o) => o.order_id);
+    const known = knownOrderIdsRef.current;
+    if (known) {
+      const fresh = ids.filter((id) => !known.has(id));
+      if (fresh.length > 0) {
+        setNewOrderIds((prev) => new Set([...prev, ...fresh]));
+        const timer = setTimeout(() => {
+          setNewOrderIds((prev) => {
+            const next = new Set(prev);
+            fresh.forEach((id) => next.delete(id));
+            return next;
+          });
+        }, NEW_ORDER_HIGHLIGHT_MS);
+        highlightTimersRef.current.push(timer);
+      }
+    }
+    knownOrderIdsRef.current = new Set(ids);
+  }, []);
 
   const loadData = useCallback(async (jwt) => {
     setLoading(true);
     try {
       const [o, m, r] = await Promise.all([staffGetOrders(jwt), staffGetMenu(jwt), staffGetReviewItems(jwt)]);
-      setOrders(o || []);
+      const list = o || [];
+      flagNewOrders(list);
+      setOrders(list);
       setMenu(m || []);
       setReviewItems(r || []);
-      setError("");
+      setLastUpdated(new Date());
+      setLoadError("");
     } catch (e) {
       if (e.status === 401) {
         clearStoredSession();
         setToken(null);
         setStaffUsername("");
+        resetSessionState();
+      } else if (isConnectionError(e)) {
+        setLoadError("Lost connection to the server. Retrying automatically…");
       } else {
-        setError(e.message || "Failed to load staff data.");
+        setLoadError(e.message || "Failed to load staff data.");
       }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [flagNewOrders, resetSessionState]);
 
   useEffect(() => {
     const saved = window.localStorage.getItem(STAFF_TOKEN_KEY);
@@ -67,12 +165,44 @@ export default function StaffPage() {
     setAuthChecked(true);
   }, [loadData]);
 
+  useEffect(() => () => highlightTimersRef.current.forEach(clearTimeout), []);
+
   // Poll orders and menu every 15s while logged in so kitchen staff see new orders automatically.
   useEffect(() => {
     if (!token) return;
     const timer = setInterval(() => loadData(token), POLL_INTERVAL_MS);
     return () => clearInterval(timer);
   }, [token, loadData]);
+
+  // Show the cafe's name rather than its id; the id stays as the fallback.
+  useEffect(() => {
+    if (!cafeId) return;
+    let cancelled = false;
+    setCafeName("");
+    getCafes()
+      .then((cafes) => {
+        const match = (cafes || []).find((c) => c.id === cafeId);
+        if (!cancelled && match?.name) setCafeName(match.name);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [cafeId]);
+
+  // "(N) Staff · …" in the browser tab while N orders are waiting to be started.
+  const placedCount = orders.filter((o) => o.status === "placed").length;
+  useEffect(() => {
+    document.title = token && placedCount > 0 ? `(${placedCount}) ${BASE_TITLE}` : BASE_TITLE;
+  }, [token, placedCount]);
+  useEffect(() => () => { document.title = BASE_TITLE; }, []);
+
+  // Action errors clear themselves after a while; load errors clear on the next good poll.
+  useEffect(() => {
+    if (!actionError) return;
+    const timer = setTimeout(() => setActionError(""), 8000);
+    return () => clearTimeout(timer);
+  }, [actionError]);
 
   // Errors propagate to StaffLogin, which shows them in friendly words.
   const handleLogin = async (username, password) => {
@@ -81,7 +211,7 @@ export default function StaffPage() {
     window.localStorage.setItem(STAFF_TOKEN_KEY, res.access_token);
     window.localStorage.setItem(STAFF_CAFE_KEY, res.cafe_id);
     window.localStorage.setItem(STAFF_USERNAME_KEY, name);
-    setError("");
+    resetSessionState();
     setToken(res.access_token);
     setCafeId(res.cafe_id);
     setStaffUsername(name);
@@ -92,43 +222,52 @@ export default function StaffPage() {
     clearStoredSession();
     setToken(null);
     setStaffUsername("");
-    setError("");
+    resetSessionState();
   };
 
   const handleUpdateStatus = async (orderId, nextStatus) => {
-    setError("");
-    setUpdatingOrderId(orderId);
+    setActionError("");
+    setUpdating({ orderId, status: nextStatus });
     try {
       await staffUpdateOrderStatus(token, orderId, nextStatus);
       await loadData(token);
     } catch (err) {
-      setError(err.message || "Could not update order status.");
+      if (err.status === 401) {
+        await loadData(token); // surfaces the expired session and returns to login
+      } else if (err.status === 409) {
+        setActionError(`Order #${orderId} has already moved on (maybe from another screen or the customer cancelled). The list has been refreshed.`);
+        await loadData(token);
+      } else if (isConnectionError(err)) {
+        setActionError(`Couldn't reach the server to update order #${orderId}. Please try again.`);
+      } else {
+        setActionError(err.message || `Could not update order #${orderId}.`);
+      }
     } finally {
-      setUpdatingOrderId(null);
+      setUpdating(null);
     }
   };
 
   const handleApproveReview = async (item) => {
-    setError("");
+    setActionError("");
     setBusyItemId(item.id);
     try {
       await staffReviewItem(token, item.id, { diet_label: item.diet_label, needs_review: false });
       await loadData(token);
     } catch (err) {
-      setError(err.message || "Could not approve item.");
+      setActionError(err.message || "Could not approve item.");
     } finally {
       setBusyItemId(null);
     }
   };
 
   const handleToggleAvailability = async (item) => {
-    setError("");
+    setActionError("");
     setBusyItemId(item.id);
     try {
       await staffToggleAvailability(token, item.id, !item.is_available);
       await loadData(token);
     } catch (err) {
-      setError(err.message || "Could not update item availability.");
+      setActionError(err.message || "Could not update item availability.");
     } finally {
       setBusyItemId(null);
     }
@@ -140,34 +279,67 @@ export default function StaffPage() {
     return <StaffLogin onLogin={handleLogin} />;
   }
 
+  const activeCount = orders.filter((o) => ACTIVE_STATUSES.includes(o.status)).length;
+
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-6">
-      <div className="flex items-center justify-between border-b pb-3">
-        <h1 className="text-lg font-bold text-gray-900">Staff Portal — {cafeId}</h1>
-        <div className="flex items-center gap-3">
-          <button type="button" onClick={() => loadData(token)} disabled={loading} className="text-xs text-indigo-600 font-medium disabled:opacity-50">
-            {loading ? "Refreshing..." : "Refresh"}
-          </button>
-          <button type="button" onClick={handleLogout} className="text-xs text-red-600 font-semibold">
-            Logout
-          </button>
+    <div className="min-h-screen bg-cream">
+      <div className="sticky top-0 z-20 bg-cream/95 backdrop-blur-sm">
+        <div className="max-w-[1200px] mx-auto px-lg sm:px-xl pt-lg sm:pt-xl pb-md">
+          <StaffHeader
+            cafeName={cafeName || cafeId}
+            username={staffUsername}
+            lastUpdated={lastUpdated}
+            loading={loading}
+            onRefresh={() => loadData(token)}
+            onLogout={handleLogout}
+          />
         </div>
       </div>
 
-      {error && (
-        <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">
-          {error}
-        </div>
-      )}
+      <main className="max-w-[1200px] mx-auto px-lg sm:px-xl pb-2xl flex flex-col gap-xl">
+        {loadError && <Banner>{loadError}</Banner>}
+        {actionError && <Banner tone="warning" onDismiss={() => setActionError("")}>{actionError}</Banner>}
 
-      <StaffOrdersSection orders={orders} updatingOrderId={updatingOrderId} onUpdateStatus={handleUpdateStatus} />
-      <StaffMenuSection
-        reviewItems={reviewItems}
-        menu={menu}
-        busyItemId={busyItemId}
-        onApproveReview={handleApproveReview}
-        onToggleAvailability={handleToggleAvailability}
-      />
+        <nav className="flex flex-wrap items-center gap-sm border-b border-border-subtle pb-md" role="tablist" aria-label="Staff sections">
+          <TabButton
+            active={tab === "orders"}
+            onClick={() => setTab("orders")}
+            label="Orders"
+            count={activeCount}
+            countClass={tab === "orders" ? "bg-primary text-on-primary" : "bg-terracotta-tint text-on-terracotta-tint"}
+            controls="staff-panel-orders"
+          />
+          <TabButton
+            active={tab === "menu"}
+            onClick={() => setTab("menu")}
+            label="Menu"
+            count={reviewItems.length}
+            countClass="bg-amber-tint text-on-amber-tint"
+            controls="staff-panel-menu"
+          />
+        </nav>
+
+        {tab === "orders" ? (
+          <div id="staff-panel-orders" role="tabpanel">
+            <StaffOrdersSection
+              orders={orders}
+              updating={updating}
+              newOrderIds={newOrderIds}
+              onUpdateStatus={handleUpdateStatus}
+            />
+          </div>
+        ) : (
+          <div id="staff-panel-menu" role="tabpanel" className="space-y-6">
+            <StaffMenuSection
+              reviewItems={reviewItems}
+              menu={menu}
+              busyItemId={busyItemId}
+              onApproveReview={handleApproveReview}
+              onToggleAvailability={handleToggleAvailability}
+            />
+          </div>
+        )}
+      </main>
     </div>
   );
 }
