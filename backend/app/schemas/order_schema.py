@@ -13,6 +13,8 @@ class OrderItemResponse(BaseModel):
     quantity: int
     line_total: Decimal
     special_request: str | None = None
+    # The dish's listed allergens; filled in for staff views only (None = not looked up).
+    allergens: list[str] | None = None
 
 class OrderCreateRequest(BaseModel):
     """Payload for placing an order with validation per order type."""
@@ -52,4 +54,6 @@ class OrderResponse(BaseModel):
     cancelled_at: datetime | None = None
     cancel_deadline: datetime | None = None
     server_time: datetime | None = None
+    # Allergies the customer declared during the visit ([] when none).
+    declared_allergens: list[str] = Field(default_factory=list)
     message: str = "Your order is placed. Our staff will share the final bill and payment QR with you."

@@ -161,6 +161,7 @@ Response `201`:
   "cancelled_at": null,
   "cancel_deadline": "...",
   "server_time": "...",
+  "declared_allergens": ["milk"],
   "message": "Your order is placed. Our staff will share the final bill and payment QR with you."
 }
 ```
@@ -186,6 +187,8 @@ List orders (newest first), with items, special requests, order type, table or c
 
 ### `GET /api/v1/staff/orders/{order_id}`
 One order.
+
+Staff order responses (list, detail and status change) carry `declared_allergens`, the allergies the customer declared during the visit (copied onto the order when it was placed; `[]` when none), and each item's `allergens` from the menu (`null` when the menu lists none). They never include the customer's `access_token`.
 
 ### `PATCH /api/v1/staff/orders/{order_id}`
 `{ "status": "preparing" }`. Allowed moves: `placed → preparing | completed`, `preparing → ready | completed`, `ready → completed`. Any other move returns `409`.

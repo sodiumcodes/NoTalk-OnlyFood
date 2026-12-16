@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import Icon from "./Icon";
 import StatusBadge from "./StatusBadge";
-import { formatPrice } from "../lib/format";
+import { formatPrice, capitalize } from "../lib/format";
+import { allergenKey } from "../lib/allergens";
 
 // Matches VALID_TRANSITIONS in backend/app/services/staff_service.py
 export const VALID_TRANSITIONS = {
@@ -56,6 +57,10 @@ function OrderCard({ order, now, isNew, updatingStatus, onUpdateStatus }) {
   const showComplete = allowed.includes("completed") && primary?.to !== "completed";
   const busy = Boolean(updatingStatus);
   const items = Array.isArray(order.items) ? order.items : [];
+  const declared = Array.isArray(order.declared_allergens) ? order.declared_allergens : [];
+  const declaredKeys = new Set(declared.map(allergenKey));
+  const clashes = (item) => (item.allergens || []).filter((a) => declaredKeys.has(allergenKey(a)));
+  const clashingDishes = items.filter((i) => clashes(i).length > 0).map((i) => i.item_name);
 
   const actionButton = (to, label, className) => (
     <button
@@ -98,6 +103,18 @@ function OrderCard({ order, now, isNew, updatingStatus, onUpdateStatus }) {
         <StatusBadge status={order.status} />
       </div>
 
+      {declared.length > 0 && (
+        <div role="note" className="rounded-md border border-brick-red/40 bg-brick-red-tint text-on-brick-red-tint px-md py-sm flex items-start gap-sm">
+          <Icon name="alert-triangle" className="w-4 h-4 shrink-0 mt-[2px] text-brick-red" />
+          <div className="min-w-0">
+            <p className="font-label text-label-md">Allergy: {declared.map(capitalize).join(", ")}</p>
+            {clashingDishes.length > 0 && (
+              <p className="font-body text-body-sm">Contains a declared allergen: {clashingDishes.join(", ")}</p>
+            )}
+          </div>
+        </div>
+      )}
+
       {items.length > 0 && (
         <ul className="font-body text-body-sm text-espresso flex flex-col gap-sm border-y border-border-subtle py-md">
           {items.map((item, idx) => (
@@ -108,6 +125,24 @@ function OrderCard({ order, now, isNew, updatingStatus, onUpdateStatus }) {
                 </span>
                 <span className="tabular-nums text-taupe-accessible shrink-0">{formatPrice(item.line_total)}</span>
               </div>
+              {item.allergens?.length > 0 && (
+                <div className="flex flex-wrap gap-xs" aria-label={`${item.item_name} allergens`}>
+                  {item.allergens.map((a) => {
+                    const hit = declaredKeys.has(allergenKey(a));
+                    return (
+                      <span
+                        key={a}
+                        className={`inline-flex items-center gap-[2px] px-sm py-[1px] rounded-full font-label text-label-sm ${
+                          hit ? "bg-brick-red text-on-primary" : "bg-surface-warm text-taupe-accessible"
+                        }`}
+                      >
+                        {hit && <Icon name="alert-triangle" className="w-3 h-3" />}
+                        {capitalize(a)}
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
               {item.special_request && (
                 <div className="rounded-md bg-amber-tint text-on-amber-tint px-md py-sm flex items-start gap-sm">
                   <Icon name="message-square" className="w-4 h-4 shrink-0 mt-[2px]" />

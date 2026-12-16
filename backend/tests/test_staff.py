@@ -146,6 +146,30 @@ def test_jwt_rejects_missing_default_or_short_secret(monkeypatch, bad_secret):
     assert exc_info.value.status_code == 401
 
 
+def test_staff_order_shows_declared_and_dish_allergens():
+    from app.database.models import OrderItem
+
+    db = MagicMock()
+    paneer = MenuItem(id=7, cafe_id="CAFE001", name="Paneer Tikka", allergens=["milk"])
+    fries = MenuItem(id=8, cafe_id="CAFE001", name="Fries", allergens=None)
+    order = Order(
+        id=5, cafe_id="CAFE001", status="placed", order_type="dine_in", table_number="4", total_amount=Decimal("300.00"),
+        access_token="customer-secret", declared_allergens=["milk", "peanuts"],
+        items=[
+            OrderItem(menu_item_id=7, item_name="Paneer Tikka", unit_price=Decimal("200.00"), quantity=1, line_total=Decimal("200.00"), menu_item=paneer),
+            OrderItem(menu_item_id=8, item_name="Fries", unit_price=Decimal("100.00"), quantity=1, line_total=Decimal("100.00"), menu_item=fries),
+        ],
+    )
+    db.scalar.return_value = order
+    res = staff_service.get_order(db, 5, cafe_id="CAFE001")
+    assert res.declared_allergens == ["milk", "peanuts"]
+    assert [i.allergens for i in res.items] == [["milk"], None]
+    assert res.access_token is None  # staff never get the customer's order token
+
+    order.declared_allergens = None
+    assert staff_service.get_order(db, 5, cafe_id="CAFE001").declared_allergens == []
+
+
 def test_staff_scope_comes_from_database(monkeypatch):
     monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", "test-secret-key-at-least-32-chars")
     token = security.create_staff_token("staff_cafe002", "CAFE002")

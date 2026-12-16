@@ -16,6 +16,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -135,6 +136,13 @@ class Order(Base):
 
     cancelled_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
+        nullable=True,
+    )
+
+    # Allergies the customer declared in this visit, copied at placement so the kitchen sees them.
+    # Health data: cleared by the retention job together with contact details.
+    declared_allergens: Mapped[list[str] | None] = mapped_column(
+        ARRAY(Text),
         nullable=True,
     )
 

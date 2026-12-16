@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import Icon from "./Icon";
 import DietBadge from "./DietBadge";
-import { formatPrice } from "../lib/format";
+import { formatPrice, capitalize } from "../lib/format";
 
 const FILTERS = [
   { key: "all", label: "All", match: () => true },
@@ -183,6 +183,17 @@ export default function StaffMenuAvailability({ menu, pendingIds, onToggle }) {
                       <span className="font-body text-body-sm text-taupe-accessible tabular-nums">{formatPrice(it.price)}</span>
                       <DietBadge type={it.diet_label} />
                     </div>
+                    {it.allergens?.length > 0 ? (
+                      <div className="flex flex-wrap gap-xs" aria-label={`${it.name} allergens`}>
+                        {it.allergens.map((a) => (
+                          <span key={a} className="px-sm py-[1px] rounded-full bg-surface-warm text-taupe-accessible font-label text-label-sm">
+                            {capitalize(a)}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="font-body text-body-sm italic text-taupe-accessible">No allergens listed</p>
+                    )}
                   </div>
                   <AvailabilitySwitch item={it} pending={pendingIds?.has(it.id)} onToggle={onToggle} />
                 </li>
