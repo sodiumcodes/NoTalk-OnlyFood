@@ -10,7 +10,7 @@ def cleanup_retention(db: Session, days: int | None = None, dry_run: bool = Fals
     """
     Purge chat messages, carts, LLM fallback logs, and non-order sessions older than retention period.
     Anonymizes contact details on past orders without deleting financial order records.
-    Clears saved diet and allergy preferences of idle sessions.
+    Clears saved diet and allergy preferences of idle sessions, and allergies copied onto old orders.
     """
     retention_days = days if days is not None else settings.RETENTION_DAYS
     cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
@@ -39,6 +39,10 @@ def cleanup_retention(db: Session, days: int | None = None, dry_run: bool = Fals
     order_stmt = select(Order.id).where(Order.created_at < cutoff, Order.contact.is_not(None))
     order_ids = list(db.scalars(order_stmt).all())
 
+    # 5b. Allergies copied onto past orders are health data too
+    order_allergy_stmt = select(Order.id).where(Order.created_at < cutoff, Order.declared_allergens.is_not(None))
+    order_allergy_ids = list(db.scalars(order_allergy_stmt).all())
+
     # 6. Allergy answers are sensitive and sessions with orders are never deleted
     pref_stmt = select(ChatSession.id).where(
         ChatSession.last_active < cutoff, ChatSession.preferences.is_not(None)
@@ -51,6 +55,7 @@ def cleanup_retention(db: Session, days: int | None = None, dry_run: bool = Fals
         "carts": len(cart_ids),
         "sessions": len(session_ids),
         "orders_anonymized": len(order_ids),
+        "order_allergies_cleared": len(order_allergy_ids),
         "preferences_cleared": len(pref_ids),
     }
 
@@ -70,6 +75,8 @@ def cleanup_retention(db: Session, days: int | None = None, dry_run: bool = Fals
         db.execute(delete(ChatSession).where(ChatSession.id.in_(session_ids)))
     if order_ids:
         db.execute(update(Order).where(Order.id.in_(order_ids)).values(contact=None))
+    if order_allergy_ids:
+        db.execute(update(Order).where(Order.id.in_(order_allergy_ids)).values(declared_allergens=None))
 
     db.commit()
     return counts

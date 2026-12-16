@@ -15,6 +15,7 @@ def test_retention_dry_run_does_not_mutate():
         [uuid4()], # expired unattached sessions
         [uuid4()], # expired carts
         [101],     # expired orders with contact
+        [101, 102], # expired orders still holding declared allergies
         [uuid4()], # idle sessions still holding preferences
     ]
 
@@ -25,6 +26,7 @@ def test_retention_dry_run_does_not_mutate():
     assert counts["sessions"] == 1
     assert counts["carts"] == 1
     assert counts["orders_anonymized"] == 1
+    assert counts["order_allergies_cleared"] == 2
     assert counts["preferences_cleared"] == 1
 
     # Under dry-run, no deletes or commits should be executed
@@ -40,6 +42,7 @@ def test_retention_executes_deletions_and_anonymization():
         [uuid4()], # expired unattached sessions
         [],        # expired carts
         [101],     # expired orders with contact
+        [101],     # expired orders still holding declared allergies
         [],        # idle sessions still holding preferences
     ]
 
@@ -47,6 +50,7 @@ def test_retention_executes_deletions_and_anonymization():
 
     assert counts["chat_messages"] == 1
     assert counts["orders_anonymized"] == 1
+    assert counts["order_allergies_cleared"] == 1
 
     # In active run, execute and commit must be invoked
     assert db.execute.call_count >= 2

@@ -61,7 +61,17 @@ def _format_order(order: Order, server_time: datetime | None = None) -> OrderRes
         cancelled_at=order.cancelled_at,
         cancel_deadline=cancel_deadline,
         server_time=server_time or datetime.now(timezone.utc),
+        declared_allergens=list(order.declared_allergens or []),
     )
+
+
+def _declared_allergens(chat_session: ChatSession) -> list[str]:
+    """Allergies the customer declared this visit ([] when they said none or weren't asked)."""
+    prefs = chat_session.preferences if isinstance(chat_session.preferences, dict) else {}
+    allergens = prefs.get("allergens") or []
+    if not isinstance(allergens, list):
+        return []
+    return sorted({str(a).strip().lower() for a in allergens if str(a).strip() and str(a).strip().lower() != "none"})
 
 
 def _lock_session(db: Session, session_id: UUID) -> ChatSession | None:
@@ -186,6 +196,7 @@ def _create_order_locked(db: Session, session_id: UUID, order_type: str, cart_ve
         total_amount=total_amount, 
         items=order_items_to_create,
         access_token=access_token,
+        declared_allergens=_declared_allergens(chat_session),
     )
     db.add(order)
     db.flush()

@@ -89,6 +89,47 @@ def test_menu_review_and_content_hash():
     assert res.needs_review is False and "diet_label" not in res.inferred_fields and hash_changed is True
 
 
+def _review_item(**overrides):
+    fields = dict(
+        id=3, cafe_id="CAFE001", name="Margherita Pizza", description="Tomato, mozzarella and basil", price=Decimal("269.00"),
+        category="Pizza", diet_label="veg", diet_reason="Mozzarella pizza", allergens=["gluten", "milk"], is_available=True,
+        inferred_fields=["diet_label", "allergens"], needs_review=True, content_hash="h", deleted_at=None,
+    )
+    fields.update(overrides)
+    return MenuItem(**fields)
+
+
+def test_confirming_review_clears_all_inferred_fields():
+    db = MagicMock()
+    item = _review_item()
+    db.scalar.return_value = item
+    res, _ = staff_service.review_menu_item(db, 3, {"needs_review": False}, cafe_id="CAFE001")
+    assert res.needs_review is False and res.inferred_fields == []
+    # "Looks right" changes no values.
+    assert item.diet_label == "veg" and item.diet_reason == "Mozzarella pizza" and item.allergens == ["gluten", "milk"]
+
+
+def test_edit_kept_under_review_only_clears_edited_field():
+    db = MagicMock()
+    db.scalar.return_value = _review_item()
+    res, _ = staff_service.review_menu_item(db, 3, {"diet_label": "egg", "needs_review": True}, cafe_id="CAFE001")
+    assert res.needs_review is True and res.inferred_fields == ["allergens"]
+
+
+def test_diet_reason_and_category_can_be_cleared():
+    db = MagicMock()
+    item = _review_item()
+    db.scalar.return_value = item
+    staff_service.review_menu_item(db, 3, {"diet_reason": None, "category": "   ", "needs_review": False}, cafe_id="CAFE001")
+    assert item.diet_reason is None and item.category is None
+
+    # A null diet_label is ignored (the column is required); fields that weren't sent stay as they were.
+    item = _review_item()
+    db.scalar.return_value = item
+    staff_service.review_menu_item(db, 3, {"diet_label": None, "needs_review": False}, cafe_id="CAFE001")
+    assert item.diet_label == "veg" and item.category == "Pizza" and item.diet_reason == "Mozzarella pizza"
+
+
 @pytest.mark.parametrize(
     "bad_secret",
     [None, "", "short-secret", "dev-staff-jwt-secret-change-in-prod"],
@@ -103,6 +144,87 @@ def test_jwt_rejects_missing_default_or_short_secret(monkeypatch, bad_secret):
     with pytest.raises(HTTPException) as exc_info:
         security.verify_staff_token(f"Bearer {token}")
     assert exc_info.value.status_code == 401
+
+
+def test_staff_order_shows_declared_and_dish_allergens():
+    from app.database.models import OrderItem
+
+    db = MagicMock()
+    paneer = MenuItem(id=7, cafe_id="CAFE001", name="Paneer Tikka", allergens=["milk"])
+    fries = MenuItem(id=8, cafe_id="CAFE001", name="Fries", allergens=None)
+    order = Order(
+        id=5, cafe_id="CAFE001", status="placed", order_type="dine_in", table_number="4", total_amount=Decimal("300.00"),
+        access_token="customer-secret", declared_allergens=["milk", "peanuts"],
+        items=[
+            OrderItem(menu_item_id=7, item_name="Paneer Tikka", unit_price=Decimal("200.00"), quantity=1, line_total=Decimal("200.00"), menu_item=paneer),
+            OrderItem(menu_item_id=8, item_name="Fries", unit_price=Decimal("100.00"), quantity=1, line_total=Decimal("100.00"), menu_item=fries),
+        ],
+    )
+    db.scalar.return_value = order
+    res = staff_service.get_order(db, 5, cafe_id="CAFE001")
+    assert res.declared_allergens == ["milk", "peanuts"]
+    assert [i.allergens for i in res.items] == [["milk"], None]
+    assert res.access_token is None  # staff never get the customer's order token
+
+    order.declared_allergens = None
+    assert staff_service.get_order(db, 5, cafe_id="CAFE001").declared_allergens == []
+
+
+def test_staff_scope_comes_from_database(monkeypatch):
+    monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", "test-secret-key-at-least-32-chars")
+    token = security.create_staff_token("staff_cafe002", "CAFE002")
+    db = MagicMock()
+
+    db.scalar.return_value = StaffUser(id=2, cafe_id="CAFE002", username="staff_cafe002", password_hash="x")
+    assert security.get_staff_cafe_id(f"Bearer {token}", db) == "CAFE002"
+
+    # Account deleted after the token was issued.
+    db.scalar.return_value = None
+    with pytest.raises(HTTPException) as exc:
+        security.get_staff_cafe_id(f"Bearer {token}", db)
+    assert exc.value.status_code == 401
+
+    # Account moved to another cafe: the old token no longer grants access.
+    db.scalar.return_value = StaffUser(id=2, cafe_id="CAFE001", username="staff_cafe002", password_hash="x")
+    with pytest.raises(HTTPException) as exc:
+        security.get_staff_cafe_id(f"Bearer {token}", db)
+    assert exc.value.status_code == 401
+
+
+def test_cafe2_staff_cannot_reach_cafe1_order_or_menu_item(monkeypatch):
+    """Every staff query is filtered by the caller's cafe, so another cafe's rows come back as 404."""
+    from fastapi.testclient import TestClient
+    from app.database.connection import get_db
+    from app.main import app
+
+    monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", "test-secret-key-at-least-32-chars")
+    token = security.create_staff_token("staff_cafe002", "CAFE002")
+    staff = StaffUser(id=2, cafe_id="CAFE002", username="staff_cafe002", password_hash="x")
+    statements = []
+
+    def scalar(stmt):
+        statements.append(stmt)
+        # The staff lookup succeeds; any cafe-scoped row lookup finds nothing for CAFE002.
+        return staff if stmt.column_descriptions[0]["entity"] is StaffUser else None
+
+    db = MagicMock()
+    db.scalar.side_effect = scalar
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        client = TestClient(app)
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.get("/api/v1/staff/orders/1", headers=headers).status_code == 404
+        assert client.patch("/api/v1/staff/orders/1", json={"status": "preparing"}, headers=headers).status_code == 404
+        assert client.patch("/api/v1/staff/menu/1/availability", json={"is_available": False}, headers=headers).status_code == 404
+        assert client.patch("/api/v1/staff/menu/1", json={"needs_review": False}, headers=headers).status_code == 404
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+    row_lookups = [s for s in statements if s.column_descriptions[0]["entity"] is not StaffUser]
+    assert len(row_lookups) == 4
+    for stmt in row_lookups:
+        params = stmt.compile().params.values()
+        assert "CAFE002" in params and "CAFE001" not in params
 
 
 def test_staff_login_is_rate_limited(monkeypatch):

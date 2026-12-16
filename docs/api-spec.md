@@ -161,6 +161,7 @@ Response `201`:
   "cancelled_at": null,
   "cancel_deadline": "...",
   "server_time": "...",
+  "declared_allergens": ["milk"],
   "message": "Your order is placed. Our staff will share the final bill and payment QR with you."
 }
 ```
@@ -187,6 +188,8 @@ List orders (newest first), with items, special requests, order type, table or c
 ### `GET /api/v1/staff/orders/{order_id}`
 One order.
 
+Staff order responses (list, detail and status change) carry `declared_allergens`, the allergies the customer declared during the visit (copied onto the order when it was placed; `[]` when none), and each item's `allergens` from the menu (`null` when the menu lists none). They never include the customer's `access_token`.
+
 ### `PATCH /api/v1/staff/orders/{order_id}`
 `{ "status": "preparing" }`. Allowed moves: `placed → preparing | completed`, `preparing → ready | completed`, `ready → completed`. Any other move returns `409`.
 
@@ -200,7 +203,9 @@ Menu items with their staff-facing fields.
 Items with `needs_review = true` and their inferred fields.
 
 ### `PATCH /api/v1/staff/menu/{item_id}`
-Correct `allergens`, `diet_label`, `diet_reason` or `category`, and set `needs_review`. Corrected fields are removed from `inferred_fields`; changed semantic text is re-embedded in the background.
+Correct `allergens`, `diet_label`, `diet_reason` or `category`, and set `needs_review` (default `false`). Only the fields sent are changed: `{ "needs_review": false }` alone confirms the item as it is. Sending `diet_reason` or `category` as `null` or blank text clears it; `allergens: null` means "not specified" and `[]` means "none"; `diet_label` can't be cleared (use `"unclear"`).
+
+`inferred_fields`: when the item ends up reviewed (`needs_review` false), it is cleared to `[]`, because staff have checked every field. If `needs_review` stays `true`, only the edited fields are removed. Changed semantic text is re-embedded in the background.
 
 ## Utility
 

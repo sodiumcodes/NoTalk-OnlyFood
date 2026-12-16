@@ -21,6 +21,8 @@ import OrderModal from "../components/OrderModal";
 import OrderConfirmation from "../components/OrderConfirmation";
 import OrderHistoryModal from "../components/OrderHistoryModal";
 import Icon from "../components/Icon";
+import OrderStatusToasts from "../components/OrderStatusToasts";
+import { useOrderStatusWatcher, orderStatusMessage } from "../hooks/useOrderStatusWatcher";
 import { capitalize } from "../lib/format";
 import { findConflicts } from "../lib/allergens";
 
@@ -156,6 +158,57 @@ export default function OrderingPage() {
 
   const scrollRef = useRef(null);
   const inputRef = useRef(null);
+
+  // In-app notifications when staff move one of this device's orders along
+  const [statusToasts, setStatusToasts] = useState([]);
+  const dismissStatusToast = useCallback((id) => setStatusToasts((prev) => prev.filter((t) => t.id !== id)), []);
+  const handleOrderStatusChange = useCallback((summary, fresh) => {
+    const status = fresh.status;
+    // Save the new status first: it is also the "last known" one, so a reload won't announce it again
+    setRecentOrders((prev) => {
+      const next = prev.map((o) => (o.order_id === summary.order_id ? { ...o, status } : o));
+      try {
+        window.localStorage.setItem(RECENT_ORDERS_KEY, JSON.stringify(next));
+      } catch (e) {}
+      return next;
+    });
+    // The open confirmation screen follows along; once the kitchen starts, the cancel option goes
+    setCompletedOrder((prev) => (prev?.order_id === summary.order_id ? { ...prev, status } : prev));
+    if (status !== "placed") {
+      try {
+        const active = JSON.parse(window.localStorage.getItem(ACTIVE_ORDER_KEY) || "null");
+        if (active?.order_id === summary.order_id) window.localStorage.removeItem(ACTIVE_ORDER_KEY);
+      } catch (e) {}
+    }
+
+    const text = orderStatusMessage({ ...summary, ...fresh });
+    if (!text) return;
+    setStatusToasts((prev) => [
+      ...prev.filter((t) => t.orderId !== summary.order_id),
+      { id: `${summary.order_id}-${status}-${Date.now()}`, orderId: summary.order_id, status, text },
+    ]);
+    // Also kept in the chat (on this device only) so it's there when scrolling back
+    setMessages((prev) => [...prev, { role: "assistant", content: text, created_at: nowIso() }]);
+    if (document.visibilityState === "hidden" && !document.title.startsWith("● ")) {
+      document.title = `● ${document.title}`;
+    }
+  }, []);
+  useOrderStatusWatcher(recentOrders, handleOrderStatusChange);
+
+  // Drop the unread dot from the tab title once the customer comes back
+  useEffect(() => {
+    const clearDot = () => {
+      if (document.visibilityState === "visible" && document.title.startsWith("● ")) {
+        document.title = document.title.slice(2);
+      }
+    };
+    document.addEventListener("visibilitychange", clearDot);
+    window.addEventListener("focus", clearDot);
+    return () => {
+      document.removeEventListener("visibilitychange", clearDot);
+      window.removeEventListener("focus", clearDot);
+    };
+  }, []);
 
   // Restore recent orders and any order still inside its cancel window
   useEffect(() => {
@@ -723,6 +776,8 @@ export default function OrderingPage() {
         onCancelOrder={handleCancelOrder}
         isCancelling={isCancelling}
       />
+
+      <OrderStatusToasts toasts={statusToasts} onDismiss={dismissStatusToast} />
     </div>
   );
 }
