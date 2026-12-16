@@ -8,7 +8,9 @@ import { ALLERGY_OPTIONS, allergenKey, findConflicts, toggleAllergen, withExtraO
 
 // First step of checkout: the dishes with their listed allergens, and what the customer avoids.
 // It is the one place allergies are asked, so the chat does not repeat the question.
-export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen, onClose, onContinue }) {
+// mode="edit" reuses it to change the saved allergies at any time (from "Your allergies").
+export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen, onClose, onContinue, mode = "checkout" }) {
+  const editing = mode === "edit";
   const [chosen, setChosen] = useState([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -50,9 +52,13 @@ export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen,
       <div className="p-xl lg:p-2xl flex flex-col gap-lg overflow-y-auto">
         <header className="flex items-start justify-between gap-md">
           <div>
-            <h2 id="allergy-title" className="font-headline text-headline-md text-espresso">Any allergies?</h2>
+            <h2 id="allergy-title" className="font-headline text-headline-md text-espresso">
+              {editing ? "Your allergies" : "Any allergies?"}
+            </h2>
             <p className="font-body text-body-sm text-taupe-accessible">
-              Check what your dishes contain and select anything you need to avoid.
+              {editing
+                ? "Select anything you need to avoid. We'll flag dishes that contain it and pass it on to the kitchen with your order."
+                : "Check what your dishes contain and select anything you need to avoid."}
             </p>
           </div>
           <button
@@ -65,7 +71,8 @@ export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen,
           </button>
         </header>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-lg lg:gap-xl">
+        <div className={`grid grid-cols-1 gap-lg lg:gap-xl ${lines.length > 0 ? "sm:grid-cols-2" : ""}`}>
+          {lines.length > 0 && (
           <section className="flex flex-col gap-sm" aria-label="Your dishes">
             <h3 className="font-label text-label-md text-taupe-accessible">Your dishes</h3>
             {lines.map((line) => {
@@ -93,6 +100,7 @@ export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen,
               );
             })}
           </section>
+          )}
 
           <section className="flex flex-col gap-sm" aria-label="Allergens to avoid">
             <h3 className="font-label text-label-md text-taupe-accessible">Allergens to avoid</h3>
@@ -139,7 +147,7 @@ export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen,
             disabled={saving}
             className="min-h-[48px] lg:min-h-[44px] rounded-md bg-surface border border-border-subtle text-espresso hover:bg-surface-warm disabled:opacity-50 font-label text-label-lg cursor-pointer transition-colors duration-state-change"
           >
-            Back to cart
+            {editing ? "Cancel" : "Back to cart"}
           </button>
           <button
             type="button"
@@ -148,7 +156,7 @@ export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen,
             className="min-h-[48px] lg:min-h-[44px] rounded-md bg-primary text-on-primary hover:bg-terracotta-hover disabled:bg-terracotta/80 font-label text-label-lg shadow-sm inline-flex items-center justify-center gap-xs cursor-pointer transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2"
           >
             {saving ? <Icon name="loader" className="w-4 h-4 animate-spin" /> : null}
-            <span>{saving ? "Saving…" : "Continue"}</span>
+            <span>{saving ? "Saving…" : editing ? "Save" : "Continue"}</span>
           </button>
         </div>
       </div>

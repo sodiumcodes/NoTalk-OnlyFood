@@ -22,6 +22,7 @@ import OrderConfirmation from "../components/OrderConfirmation";
 import OrderHistoryModal from "../components/OrderHistoryModal";
 import Icon from "../components/Icon";
 import OrderStatusToasts from "../components/OrderStatusToasts";
+import AllergyIndicator from "../components/AllergyIndicator";
 import { useOrderStatusWatcher, orderStatusMessage } from "../hooks/useOrderStatusWatcher";
 import { capitalize } from "../lib/format";
 import { findConflicts } from "../lib/allergens";
@@ -144,6 +145,7 @@ export default function OrderingPage() {
   const [sending, setSending] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [allergyOpen, setAllergyOpen] = useState(false);
+  const [allergyMode, setAllergyMode] = useState("checkout"); // "checkout" before ordering, "edit" from Your allergies
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [completedOrder, setCompletedOrder] = useState(null);
   const [orderNotice, setOrderNotice] = useState(null);
@@ -428,14 +430,6 @@ export default function OrderingPage() {
     setAppliedPreferences((p) => ({ ...p, dietary: null }));
   };
 
-  const handleClearAllergen = (allergen) => {
-    const updated = appliedPreferences.allergens.filter((a) => a !== allergen);
-    setAppliedPreferences((p) => ({ ...p, allergens: updated }));
-    handleSendMessage(`Remove allergy for ${allergen}`, {
-      allergens: updated.length === 0 ? ["none"] : updated,
-    });
-  };
-
   // Add a suggested item. Allergies are asked at checkout, so only a clash with a saved one is mentioned here.
   const handleAddItem = async (itemId) => {
     let matchedItem = specials?.find((s) => s.item_id === itemId) || null;
@@ -473,7 +467,11 @@ export default function OrderingPage() {
   const closeHistory = useCallback(() => setHistoryOpen(false), []);
 
   const cartCount = cart.lines?.reduce((sum, item) => sum + item.quantity, 0) || 0;
-  const hasFilters = appliedPreferences.dietary || appliedPreferences.allergens.length > 0;
+  const hasFilters = Boolean(appliedPreferences.dietary);
+  const openAllergyEdit = () => {
+    setAllergyMode("edit");
+    setAllergyOpen(true);
+  };
   // Quick replies stay answerable until the customer sends their next message
   const lastUserIndex = messages.reduce((acc, m, i) => (m.role === "user" ? i : acc), -1);
   // Only the newest question can be answered, so an older one never overwrites a newer answer
@@ -631,24 +629,17 @@ export default function OrderingPage() {
                         </button>
                       </span>
                     )}
-                    {appliedPreferences.allergens.map((alg) => (
-                      <span
-                        key={alg}
-                        className="inline-flex items-center gap-xs px-md py-xs rounded-full bg-amber-tint text-on-amber-tint border border-amber/40 shrink-0"
-                      >
-                        <span className="font-label text-label-sm">No {capitalize(alg)}</span>
-                        <button
-                          type="button"
-                          onClick={() => handleClearAllergen(alg)}
-                          disabled={sending || isClosed}
-                          aria-label={`Remove No ${alg} filter`}
-                          className="w-4 h-4 rounded-full inline-flex items-center justify-center hover:bg-amber/20 cursor-pointer"
-                        >
-                          <Icon name="x" className="w-3 h-3" />
-                        </button>
-                      </span>
-                    ))}
                   </div>
+                )}
+
+                {activeCafe && sessionId && !isClosed && (
+                  <AllergyIndicator
+                    allergens={appliedPreferences.allergens}
+                    onEdit={openAllergyEdit}
+                    disabled={sending}
+                    compact
+                    className="lg:hidden"
+                  />
                 )}
 
                 {isClosed ? (
@@ -699,8 +690,11 @@ export default function OrderingPage() {
             onRemoveItem={removeItem}
             onCheckout={() => {
               setCartOpen(false);
+              setAllergyMode("checkout");
               setAllergyOpen(true);
             }}
+            allergens={appliedPreferences.allergens}
+            onEditAllergies={!isClosed && sessionId ? openAllergyEdit : null}
             disabled={sending || isClosed}
           />
       </div>
@@ -710,11 +704,12 @@ export default function OrderingPage() {
         lines={cart.lines || []}
         savedAllergens={appliedPreferences.allergens}
         isOpen={allergyOpen}
+        mode={allergyMode}
         onClose={closeAllergyCheck}
         onContinue={(saved) => {
           setAppliedPreferences(toAppliedPreferences(saved));
           setAllergyOpen(false);
-          setCheckoutOpen(true);
+          if (allergyMode === "checkout") setCheckoutOpen(true);
         }}
       />
 
@@ -752,6 +747,7 @@ export default function OrderingPage() {
               contact: order.contact,
               total: order.total,
               created_at: order.created_at || nowIso(),
+              declared_allergens: order.declared_allergens || [],
             };
             setRecentOrders((prev) => {
               const updated = [summary, ...prev.filter((o) => o.order_id !== order.order_id)].slice(0, 10);

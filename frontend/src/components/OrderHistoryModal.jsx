@@ -5,8 +5,9 @@ import Dialog from "./Dialog";
 import Icon from "./Icon";
 import StatusBadge from "./StatusBadge";
 import CancelOrderButton from "./CancelOrderButton";
+import AllergyIndicator from "./AllergyIndicator";
 import { getCustomerOrder } from "../lib/api";
-import { formatPrice, formatOrderWhen, orderTypeLabel } from "../lib/format";
+import { formatPrice, formatOrderWhen, orderTypeLabel, capitalize } from "../lib/format";
 
 // Orders placed from this device: list, detail, loading, error and empty states (design screen I)
 export default function OrderHistoryModal({ isOpen, onClose, orders = [], onCancelOrder, isCancelling = false }) {
@@ -123,6 +124,12 @@ export default function OrderHistoryModal({ isOpen, onClose, orders = [], onCanc
                     <span className="font-label text-label-sm text-primary">View details →</span>
                   </span>
                 </div>
+                {ord.declared_allergens?.length > 0 && (
+                  <p className="font-body text-body-sm text-on-brick-red-tint inline-flex items-center gap-xs">
+                    <Icon name="alert-triangle" className="w-3.5 h-3.5 text-brick-red shrink-0" />
+                    Your allergies: {ord.declared_allergens.map(capitalize).join(", ")}
+                  </p>
+                )}
               </button>
             ))}
           </div>
@@ -163,6 +170,8 @@ export default function OrderHistoryModal({ isOpen, onClose, orders = [], onCanc
               </div>
               <StatusBadge status={selectedOrder.status} />
             </div>
+
+            <AllergyIndicator allergens={selectedOrder.declared_allergens} />
 
             <div className="bg-surface rounded-xl border border-border-subtle p-lg shadow-sm flex flex-col gap-md">
               <h4 className="font-label text-label-md text-taupe-accessible">Items</h4>

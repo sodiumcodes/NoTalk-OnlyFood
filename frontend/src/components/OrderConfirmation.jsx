@@ -3,6 +3,7 @@
 import Icon from "./Icon";
 import CancelOrderButton from "./CancelOrderButton";
 import StatusBadge from "./StatusBadge";
+import AllergyIndicator from "./AllergyIndicator";
 import { formatPrice, orderTypeLabel } from "../lib/format";
 
 // Order placed screen with payment note and receipt-style summary (design screen G)
@@ -43,6 +44,15 @@ export default function OrderConfirmation({ order, notice = null, onReset, onCan
             }`}
           >
             {notice}
+          </div>
+        )}
+
+        {!isCancelled && order.declared_allergens?.length > 0 && (
+          <div className="flex flex-col gap-xs">
+            <AllergyIndicator allergens={order.declared_allergens} />
+            <p className="font-body text-body-sm text-taupe-accessible text-center">
+              The kitchen can see these allergies on your order.
+            </p>
           </div>
         )}
 
