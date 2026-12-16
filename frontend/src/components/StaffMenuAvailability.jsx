@@ -82,6 +82,15 @@ export default function StaffMenuAvailability({ menu, pendingIds, onToggle }) {
       }));
   }, [menu, searched, current]);
 
+  // When the search finds items but the chip hides them all, say which chip is in the way.
+  const filterWord = filter === "all" ? "" : `${filter} `;
+  let emptyMessage = "No items to show";
+  if (menu.length === 0) emptyMessage = "No menu items yet";
+  else if (q && searched.length === 0) emptyMessage = `No items match “${query.trim()}”`;
+  else if (q) emptyMessage = `No ${filterWord}items match “${query.trim()}”`;
+  else if (filter === "unavailable") emptyMessage = "Everything is available";
+  else if (filter === "available") emptyMessage = "Nothing is available right now";
+
   return (
     <section className="flex flex-col gap-lg" aria-label="Menu availability">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-md">
@@ -129,24 +138,27 @@ export default function StaffMenuAvailability({ menu, pendingIds, onToggle }) {
           <div className="w-12 h-12 rounded-full bg-surface-warm flex items-center justify-center">
             <Icon name="search" className="w-6 h-6 text-taupe-accessible" />
           </div>
-          <p className="font-title text-title-md text-espresso">
-            {menu.length === 0
-              ? "No menu items yet"
-              : q
-                ? `No items match “${query.trim()}”`
-                : filter === "unavailable"
-                  ? "Everything is available"
-                  : "No items to show"}
-          </p>
-          {q && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="font-label text-label-md text-primary underline cursor-pointer"
-            >
-              Clear search
-            </button>
-          )}
+          <p className="font-title text-title-md text-espresso">{emptyMessage}</p>
+          <div className="flex flex-wrap items-center justify-center gap-lg">
+            {filter !== "all" && menu.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setFilter("all")}
+                className="font-label text-label-md text-primary underline cursor-pointer"
+              >
+                Show all
+              </button>
+            )}
+            {q && (
+              <button
+                type="button"
+                onClick={() => setQuery("")}
+                className="font-label text-label-md text-primary underline cursor-pointer"
+              >
+                Clear search
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         groups.map((g) => (

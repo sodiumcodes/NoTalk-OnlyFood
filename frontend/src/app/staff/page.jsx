@@ -6,7 +6,7 @@ import {
   staffGetMenu, staffToggleAvailability, staffGetReviewItems, staffReviewItem,
 } from "../../lib/api";
 import StaffOrdersSection from "../../components/StaffOrdersSection";
-import StaffMenuSection from "../../components/StaffMenuSection";
+import StaffReviewQueue from "../../components/StaffReviewQueue";
 import StaffMenuAvailability from "../../components/StaffMenuAvailability";
 import StaffLogin from "../../components/StaffLogin";
 import StaffHeader from "../../components/StaffHeader";
@@ -80,6 +80,7 @@ export default function StaffPage() {
   const [tab, setTab] = useState("orders");
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
+  const [toast, setToast] = useState("");
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [updating, setUpdating] = useState(null); // { orderId, status } while a status change runs
@@ -92,6 +93,8 @@ export default function StaffPage() {
 
   // Availability values flipped optimistically and still in flight, so a poll can't undo them mid-request.
   const pendingAvailabilityRef = useRef(new Map());
+  // Items just reviewed here; a poll that started before the save must not bring them back.
+  const recentlyReviewedRef = useRef(new Map());
 
   // Order ids seen in the last load (null before the first one, so the initial list isn't flagged as new).
   const knownOrderIdsRef = useRef(null);
@@ -103,6 +106,8 @@ export default function StaffPage() {
     highlightTimersRef.current = [];
     setNewOrderIds(new Set());
     pendingAvailabilityRef.current.clear();
+    recentlyReviewedRef.current.clear();
+    setToast("");
     setPendingToggleIds(new Set());
     setOrders([]);
     setMenu([]);
@@ -142,7 +147,10 @@ export default function StaffPage() {
       setOrders(list);
       const pending = pendingAvailabilityRef.current;
       setMenu((m || []).map((it) => (pending.has(it.id) ? { ...it, is_available: pending.get(it.id) } : it)));
-      setReviewItems(r || []);
+      const reviewed = recentlyReviewedRef.current;
+      const cutoff = Date.now() - 2 * POLL_INTERVAL_MS;
+      reviewed.forEach((at, id) => { if (at < cutoff) reviewed.delete(id); });
+      setReviewItems((r || []).filter((it) => !reviewed.has(it.id)));
       setLastUpdated(new Date());
       setLoadError("");
     } catch (e) {
@@ -205,6 +213,12 @@ export default function StaffPage() {
   }, [token, placedCount]);
   useEffect(() => () => { document.title = BASE_TITLE; }, []);
 
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(""), 3000);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
   // Action errors clear themselves after a while; load errors clear on the next good poll.
   useEffect(() => {
     if (!actionError) return;
@@ -255,14 +269,32 @@ export default function StaffPage() {
     }
   };
 
-  const handleApproveReview = async (item) => {
+  // payload is { needs_review: false } for "Looks right", plus only the fields staff changed when editing.
+  // Resolves true on success so the card can close; on failure the card stays with its edits.
+  const handleReviewItem = async (item, payload) => {
     setActionError("");
     setBusyItemId(item.id);
     try {
-      await staffReviewItem(token, item.id, { diet_label: item.diet_label, needs_review: false });
-      await loadData(token);
+      const updated = await staffReviewItem(token, item.id, payload);
+      recentlyReviewedRef.current.set(item.id, Date.now());
+      setReviewItems((prev) => prev.filter((it) => it.id !== item.id));
+      setMenu((prev) => prev.map((it) => (it.id === item.id ? { ...it, ...(updated || payload) } : it)));
+      setToast(`${item.name} marked reviewed`);
+      return true;
     } catch (err) {
-      setActionError(err.message || "Could not approve item.");
+      if (err.status === 401) {
+        await loadData(token);
+      } else if (err.status === 404) {
+        setActionError(`"${item.name}" is no longer on the menu. The list has been refreshed.`);
+        await loadData(token);
+      } else if (err.status === 422) {
+        setActionError(`Some of the values for "${item.name}" weren't accepted. Please check them and try again.`);
+      } else if (isConnectionError(err)) {
+        setActionError(`Couldn't reach the server to save "${item.name}". Please try again.`);
+      } else {
+        setActionError(`Could not save "${item.name}": ${err.message || "please try again."}`);
+      }
+      return false;
     } finally {
       setBusyItemId(null);
     }
@@ -376,10 +408,19 @@ export default function StaffPage() {
         )}
         {tab === "review" && (
           <div id="staff-panel-review" role="tabpanel">
-            <StaffMenuSection reviewItems={reviewItems} busyItemId={busyItemId} onApproveReview={handleApproveReview} />
+            <StaffReviewQueue items={reviewItems} busyItemId={busyItemId} onReview={handleReviewItem} />
           </div>
         )}
       </main>
+
+      <div aria-live="polite" className="fixed bottom-xl inset-x-0 flex justify-center pointer-events-none z-30 px-lg">
+        {toast && (
+          <div role="status" className="animate-rise-in rounded-full bg-espresso text-on-primary shadow-lg px-lg py-sm font-label text-label-lg inline-flex items-center gap-sm">
+            <Icon name="check" className="w-4 h-4 text-sage-tint" />
+            {toast}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
