@@ -9,9 +9,13 @@
   --terracotta-hover: 176 87 41;
   --terracotta-tint: 255 237 231;
   --on-terracotta-tint: 89 29 0;
+  --secondary: 60 104 64;
+  --secondary-hover: 76 117 79;
+  --bot-avatar: 43 29 20;
+  --canvas: 250 246 240;
 }
 
-/* Each cafe's own colour, on desktop only; phones keep the house theme */
+/* Each cafe's own colour (buttons, bubbles, bot avatar, page tint), on desktop only; phones keep the house theme */
 @media (min-width: 1024px) {
   html[data-cafe="CAFE002"] { /* Filter & Flame: coffee-bean brown #5A3825 */
     --primary: 90 56 37;
@@ -19,6 +23,10 @@
     --terracotta-hover: 76 48 31;
     --terracotta-tint: 238 235 233;
     --on-terracotta-tint: 36 22 15;
+    --secondary: 90 56 37;
+    --secondary-hover: 76 48 31;
+    --bot-avatar: 90 56 37;
+    --canvas: 239 233 226;
   }
   html[data-cafe="CAFE003"] { /* The Tandoor Table: #9A3B3B */
     --primary: 154 59 59;
@@ -26,6 +34,10 @@
     --terracotta-hover: 131 50 50;
     --terracotta-tint: 245 235 235;
     --on-terracotta-tint: 62 24 24;
+    --secondary: 154 59 59;
+    --secondary-hover: 131 50 50;
+    --bot-avatar: 154 59 59;
+    --canvas: 243 233 227;
   }
   html[data-cafe="CAFE004"] { /* Wok & Whisk: #E27802 */
     --primary: 226 120 2;
@@ -33,6 +45,10 @@
     --terracotta-hover: 192 102 2;
     --terracotta-tint: 252 242 230;
     --on-terracotta-tint: 90 48 1;
+    --secondary: 226 120 2;
+    --secondary-hover: 192 102 2;
+    --bot-avatar: 226 120 2;
+    --canvas: 248 237 223;
   }
   html[data-cafe="CAFE005"] { /* Cocoa & Crumb: #A14F34 */
     --primary: 161 79 52;
@@ -40,6 +56,10 @@
     --terracotta-hover: 137 67 44;
     --terracotta-tint: 246 237 235;
     --on-terracotta-tint: 64 32 21;
+    --secondary: 161 79 52;
+    --secondary-hover: 137 67 44;
+    --bot-avatar: 161 79 52;
+    --canvas: 244 234 227;
   }
 }
 
@@ -48,7 +68,8 @@ body {
   height: 100%;
   margin: 0;
   padding: 0;
-  background-color: #faf6f0;
+  background-color: rgb(var(--canvas));
+  transition: background-color 300ms ease;
 }
 
 /* Steam lines for the cup loader on the connecting screen */

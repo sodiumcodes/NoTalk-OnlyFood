@@ -108,7 +108,7 @@ export default function SuggestionCard({ item, onAdd, disabled }) {
             type="button"
             onClick={handleAdd}
             disabled={disabled}
-            className="min-h-[44px] w-full rounded-md bg-secondary text-on-secondary hover:bg-sage-hover active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer transition-all duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2"
+            className="min-h-[44px] w-full rounded-md bg-secondary text-on-secondary hover:bg-secondary-hover active:scale-[0.97] disabled:opacity-50 disabled:cursor-not-allowed font-label text-label-lg inline-flex items-center justify-center gap-xs cursor-pointer transition-all duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sage focus-visible:ring-offset-2"
           >
             <Icon name="plus" className="w-4 h-4" />
             <span>Add to cart</span>

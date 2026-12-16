@@ -1,77 +1,96 @@
-# Cafe Ordering Chatbot - Frontend
+# No Talk Only Food - Frontend
 
-Customer-facing ordering frontend built with Next.js (App Router, JavaScript) and Tailwind CSS.
+Customer ordering app and staff page, built with Next.js 14 (App Router, JavaScript) and Tailwind CSS. Deployed on Vercel.
 
-## Getting Started
+## Getting started
 
-### 1. Environment Setup
-Copy `.env.example` to `.env.local` and set your FastAPI backend address:
+### 1. Environment
+Copy `.env.example` to `.env.local` and set the FastAPI backend address (routes are under `/api/v1`):
 
 ```bash
 cp .env.example .env.local
 ```
 
-Default configuration:
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
-### 2. Run Development Server
+### 2. Run
 ```bash
 npm install
-npm run dev
+npm run dev      # http://localhost:3000
+npm run build    # production build check
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+
+## How the app is put together
+
+| Path | What it is |
+|---|---|
+| `src/app/page.jsx` | The ordering page: cafe choice, chat, cart, checkout and cancel. Also served at `/<cafe-slug>` through `src/app/[cafeSlug]/page.jsx`. |
+| `src/app/staff/page.jsx` | Staff login, orders and menu tools |
+| `src/components/ChatOpening.jsx` | Opening of every visit: welcome, cafe picker, today's specials, per-cafe starter buttons, and the "waking up" notice |
+| `src/components/AllergyCheck.jsx` | Allergy pop-up shown by "Review & Order" |
+| `src/components/OrderModal.jsx` | Dine-in / takeaway form and order confirmation |
+| `src/hooks/useSession.js`, `useCart.js` | Session per cafe (kept in `localStorage`) and server-backed cart |
+| `src/lib/api.js` | All backend calls, with timeouts and friendly errors |
+| `src/app/globals.css` + `tailwind.config.js` | Design tokens. Brand colours are CSS variables, so each cafe can override them |
+
+### Cafe themes
+The current cafe's id is set on `<html data-cafe="CAFE00X">`. `globals.css` overrides the colour variables for each cafe at desktop width (1024px and up); phones keep the house theme.
+
+| Cafe | Theme colour |
+|---|---|
+| Juniper & Grain Cafe (CAFE001) | House theme (`#9B441B`) |
+| Filter & Flame (CAFE002) | Coffee-bean brown `#5A3825` |
+| The Tandoor Table (CAFE003) | `#9A3B3B` |
+| Wok & Whisk (CAFE004) | `#E27802` |
+| Cocoa & Crumb (CAFE005) | `#A14F34` |
+
+### Starter buttons
+`STARTERS_BY_CAFE` in `ChatOpening.jsx` holds four quick questions per cafe that fit its menu. "What's popular?" is shared by all of them.
+
+### Sleeping backend
+The Render free tier sleeps when idle. Loading the cafes retries every 3 seconds for up to 90 seconds (20 seconds per try). After 5 seconds the chat shows "Our services are waking up…" with a progress bar and a seconds counter. If the server is still down after 90 seconds, a "Still waking up" card offers **Retry connection**.
 
 ---
 
-## Manual Test Checklist
+## Manual test checklist
 
-Use this checklist to verify customer ordering flows across desktop and mobile (tested at 360px viewport width):
+Check on desktop and on a phone-sized viewport (360px).
 
-1. **Browse via Chat**
-   - Type `"What vegetarian dishes do you have?"` or `"show me spicy food"`.
-   - Verify typing indicator displays during in-flight LLM calls and input is disabled.
-   - Verify bot reply appears with formatted text and structured suggestion cards.
+1. **Cold start**
+   - Stop the backend and open the app. After about 5 seconds the waking-up note and progress bar appear.
+   - Start the backend within 90 seconds: the cafe list appears by itself. Leave it stopped: the "Still waking up" card and **Retry connection** appear.
 
-2. **Add via Suggestion Card**
-   - Click **"+ Add to cart"** on any suggestion card.
-   - Verify the item is added to the cart immediately without an extra LLM round trip.
-   - Verify the cart quantity badge and total update with values returned by the backend.
+2. **Pick and switch cafes**
+   - First visit: the welcome, "Select which cafe you are in" and the cafe buttons show. Picking one shows the cafe name, "Welcome to &lt;cafe&gt;!", today's specials and the starter buttons.
+   - Switch cafe from the header dropdown: the chat opens straight on "Welcome to &lt;new cafe&gt;!" with that cafe's specials and starters.
+   - On desktop the theme colour changes with the cafe (Add to cart buttons, bot avatar, your messages, send button, page tint). On a phone it stays the house theme.
 
-3. **Add via Chat**
-   - Ask the bot: `"Can you recommend a drink?"`.
-   - Verify suggestion cards for beverages appear and can be added directly to the cart.
+3. **Browse via chat**
+   - Type "What vegetarian dishes do you have?" or tap a starter. The typing indicator shows and the input is disabled while waiting; the reply comes with dish cards.
 
-4. **Edit Quantity (+ / -)**
-   - In the cart panel, tap **"+"** on an item to increment quantity.
-   - Tap **"-"** to decrement quantity.
-   - Verify line totals and order totals update strictly from backend calculations (no client-side math).
+4. **Add via card or chat**
+   - **Add to cart** on a card updates the cart at once, without an LLM round trip. Asking "add the second one" in chat works too.
 
-5. **Special Cooking Request**
-   - Type a note (e.g., `"extra spicy, no onions"`) in an item's special request field.
-   - Press Enter or click outside the input (blur).
-   - Verify the request note persists and is displayed on that item line.
+5. **Edit the cart**
+   - **+** / **-** change quantities, and totals come from the backend. A special request ("extra spicy, no onions") is saved on Enter or blur.
 
-6. **Stale Cart Concurrency (Two Tabs)**
-   - Open [http://localhost:3000](http://localhost:3000) in two browser tabs sharing the same session ID.
-   - In Tab A, add an item or change quantity.
-   - In Tab B, attempt to change quantity without reloading.
-   - Verify backend returns HTTP 409 and Tab B displays: *"Cart was updated in another tab. We refreshed your cart."* with reconciled state.
+6. **Stale cart (two tabs)**
+   - Open the same cafe in two tabs. Change the cart in tab A, then in tab B. Tab B gets HTTP 409 and shows "Cart was updated in another tab. We refreshed your cart."
 
-7. **Takeaway and Dine-in Validation**
-   - Click **"Review & Order"**.
-   - Select **Dine-In** and leave Table Number blank; click Confirm. Verify inline error: *"Table number is required for dine-in."*
-   - Select **Takeaway** and leave Contact blank; click Confirm. Verify inline error: *"Name or phone number is required for takeaway."*
+7. **Allergy check**
+   - Click **Review & Order**. The pop-up lists each dish's allergens next to the allergens to avoid; extra ones such as Sesame appear when a dish lists them.
+   - Select one that a dish contains: the dish is highlighted. **Continue** saves the list and opens the order form.
 
-8. **Double-Tap Confirm Prevention**
-   - Fill in a valid table number (e.g. `4`) and click **"Confirm Order"**.
-   - Verify the Confirm button is disabled during submission (`"Placing..."`) and the request includes an `Idempotency-Key` header so duplicate clicks cannot create duplicate orders.
+8. **Dine-in and takeaway validation**
+   - Dine-in with no table number shows "Table number is required for dine-in." Takeaway with no contact shows "Name or phone number is required for takeaway."
 
-9. **Refresh Mid-Order**
-   - Add items to the cart, send a few messages, then refresh the page (F5).
-   - Verify session ID is retained from `localStorage`, conversation history is fetched from `/api/v1/sessions/{session_id}/messages`, and the cart is reloaded intact.
+9. **Double-tap confirm**
+   - **Confirm Order** turns into "Placing..." and is disabled; the request carries an `Idempotency-Key` header, so repeat clicks cannot create two orders.
 
-10. **Refresh After Order (Session Completed)**
-    - After placing an order, refresh the page.
-    - Verify the screen restores the **Order Confirmed** view with the bill payment QR note and keeps the chat and cart locked.
+10. **Cancel and history**
+    - Right after ordering, cancel within the cancel window (120 seconds by default). **My Orders** lists the orders placed from this device.
+
+11. **Refresh**
+    - Refresh mid-order: the session, chat history and cart come back. Refresh after ordering: the Order Confirmed view comes back with the chat and cart locked.

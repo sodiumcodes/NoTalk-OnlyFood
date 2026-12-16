@@ -29,7 +29,9 @@ There are no explicit stages. Each message is routed on its own (see `architectu
 
 ### Opening
 - The chat opens with a welcome message and "Select which cafe you are in", with the cafes as buttons. A QR link to a cafe skips the choice.
+- Switching cafe from the header dropdown skips the welcome and the choice: the chat opens straight on "Welcome to <cafe>!".
 - Next come today's specials as dish cards, then the starter questions. The opening is drawn by the UI and is not saved in the history; the bot knows the specials, so "add the second one" works.
+- The starter questions fit each cafe's menu (`STARTERS_BY_CAFE` in `frontend/src/components/ChatOpening.jsx`). "What's popular?" is shared; the rest follow what the cafe serves, for example "Suggest a dosa" and "Recommend a coffee" at Filter & Flame, "Show me your best desserts" at Cocoa & Crumb.
 
 ### Diet and allergy questions
 - Preferences are `dietary_preference` (`veg`, `egg`, `non_veg`, `no_preference`), `allergens` (canonical names such as `milk`, `tree nuts`, `peanuts`) and the flags `dietary_asked` and `allergens_asked`. They are saved in `sessions.preferences` after every turn.

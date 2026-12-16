@@ -5,7 +5,7 @@
 
 ## 1. Overview
 
-A chat-only ordering assistant supporting multiple cafes. Customers pick a cafe (via table QR `?cafe=CAFE002` or the cafe picker) and order by chatting with the bot instead of using an app or waiting for staff. The bot's responsibility ends when the order is placed; billing and payment happen outside the system, handled by staff.
+**No Talk Only Food** is a chat-only ordering assistant supporting multiple cafes. Customers pick a cafe (via table QR `?cafe=CAFE002` or the cafe picker) and order by chatting with the bot instead of using an app or waiting for staff. The bot's responsibility ends when the order is placed; billing and payment happen outside the system, handled by staff.
 
 ## 2. Goals
 

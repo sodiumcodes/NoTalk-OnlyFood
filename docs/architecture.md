@@ -15,7 +15,7 @@ Next.js frontend  ──HTTP──▶  FastAPI backend ──▶ LangGraph (orde
 
 | Component | Responsibility |
 |---|---|
-| Frontend | Chat UI, suggestion cards, diet/allergy option chips, cart panel, summary card, Confirm button, dine-in/takeaway form, staff page |
+| Frontend | Cafe picker and header switcher, per-cafe theme colours and starter buttons, chat UI, suggestion cards, diet/allergy option chips, cart panel, allergy check at checkout, dine-in/takeaway form and Confirm button, order cancel and "My Orders", cold-start retry, staff page |
 | FastAPI | Endpoints, session handling, validation, cart mutations, idempotent order placement, staff endpoints |
 | LangGraph | Conversation state machine: intent routing, retrieval, data answers, cart actions by chat, reply generation |
 | `llm_router` | Ordered model list from config; fallback on rate limits, timeouts, connection errors and 5xx; logs fallbacks |
@@ -127,6 +127,15 @@ Lightweight code checks, with no extra model call: regex patterns for injection,
 | Groq | Fast inference, free tier |
 | OpenRouter embeddings | One API for embeddings; a local fallback is a possible future addition |
 
-## 12. Deployment (suggested)
+## 12. Deployment
 
-Local Docker for Postgres during development. Free hosted Postgres with pgvector (Supabase or Neon) for demos. Backend and frontend on any free app host. Secrets via environment variables.
+| Part | Where | Notes |
+|---|---|---|
+| Frontend | Vercel | `NEXT_PUBLIC_API_URL` points at the Render backend |
+| Backend | Render (free tier) | Deploys from `main`. `CORS_ORIGINS` must include the Vercel domain. Secrets via environment variables |
+| Database | Neon (Postgres + pgvector) | Migrated with `alembic upgrade head`; menu loaded with the ingestion scripts |
+| Local development | Docker | `backend/docker-compose.yml` runs Postgres + pgvector on port 53257 |
+
+The free Render instance sleeps after inactivity, so the first request can take about a minute. The frontend retries the first call (`GET /cafes`) every 3 seconds for up to 90 seconds, explains the wait with a progress bar after 5 seconds, and only then shows a "Retry connection" button.
+
+A route that exists in the code but answers `404 Not Found` in production usually means Render has not deployed the latest commit.

@@ -9,7 +9,7 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        cream: "#FAF6F0",
+        cream: "rgb(var(--canvas) / <alpha-value>)",
         surface: "#FFFFFF",
         "on-surface": "#2B1D14",
         "surface-warm": "#F5EFE6",
@@ -36,7 +36,9 @@ module.exports = {
         "on-brick-red-tint": "#690001",
         primary: "rgb(var(--primary) / <alpha-value>)",
         "on-primary": "#FFFFFF",
-        secondary: "#3C6840",
+        secondary: "rgb(var(--secondary) / <alpha-value>)",
+        "secondary-hover": "rgb(var(--secondary-hover) / <alpha-value>)",
+        "bot-avatar": "rgb(var(--bot-avatar) / <alpha-value>)",
         "on-secondary": "#FFFFFF",
         error: "#B02D21",
         "on-error": "#FFFFFF",
