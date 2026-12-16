@@ -24,6 +24,7 @@ import Icon from "../components/Icon";
 import OrderStatusToasts from "../components/OrderStatusToasts";
 import AllergyIndicator from "../components/AllergyIndicator";
 import { useOrderStatusWatcher, orderStatusMessage } from "../hooks/useOrderStatusWatcher";
+import { useAllergyEditWindow } from "../hooks/useAllergyEditWindow";
 import { capitalize } from "../lib/format";
 import { findConflicts } from "../lib/allergens";
 
@@ -468,6 +469,9 @@ export default function OrderingPage() {
 
   const cartCount = cart.lines?.reduce((sum, item) => sum + item.quantity, 0) || 0;
   const hasFilters = Boolean(appliedPreferences.dietary);
+  // "Add allergies" / "Edit" is offered for the first 30 seconds of a visit; checkout still asks.
+  const allergyEditSecondsLeft = useAllergyEditWindow(activeCafe && !isClosed ? sessionId : null);
+  const canEditAllergies = allergyEditSecondsLeft > 0;
   const openAllergyEdit = () => {
     setAllergyMode("edit");
     setAllergyOpen(true);
@@ -635,7 +639,8 @@ export default function OrderingPage() {
                 {activeCafe && sessionId && !isClosed && (
                   <AllergyIndicator
                     allergens={appliedPreferences.allergens}
-                    onEdit={openAllergyEdit}
+                    onEdit={canEditAllergies ? openAllergyEdit : null}
+                    secondsLeft={allergyEditSecondsLeft}
                     disabled={sending}
                     compact
                     className="lg:hidden"
@@ -694,7 +699,8 @@ export default function OrderingPage() {
               setAllergyOpen(true);
             }}
             allergens={appliedPreferences.allergens}
-            onEditAllergies={!isClosed && sessionId ? openAllergyEdit : null}
+            onEditAllergies={!isClosed && sessionId && canEditAllergies ? openAllergyEdit : null}
+            allergyEditSecondsLeft={allergyEditSecondsLeft}
             disabled={sending || isClosed}
           />
       </div>
