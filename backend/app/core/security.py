@@ -5,8 +5,11 @@ import hmac
 import json
 import secrets
 import time
-from fastapi import Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, status
+from sqlalchemy import select
 from app.core.config import settings
+from app.database.connection import get_db
+from app.database.models import StaffUser
 
 _OLD_DEFAULT_JWT_SECRET = "dev-staff-jwt-secret-change-in-prod"
 _MIN_JWT_SECRET_LENGTH = 32
@@ -106,3 +109,29 @@ def verify_staff_token(authorization: str | None = Header(default=None, alias="A
             detail="Invalid or expired staff token.",
         )
     return str(payload["cafe_id"])
+
+
+def _staff_claims(authorization: str | None) -> dict:
+    """Verify the Bearer header and return the token payload, raising 401 on any problem."""
+    cafe_id = verify_staff_token(authorization)
+    payload = decode_staff_token(authorization[len("Bearer "):].strip())
+    return {"sub": str(payload["sub"]), "cafe_id": cafe_id}
+
+
+def get_staff_cafe_id(
+    authorization: str | None = Header(default=None, alias="Authorization"),
+    db=Depends(get_db),
+) -> str:
+    """Return the cafe the signed-in staff user belongs to, read from the database on every request.
+
+    The token alone is not trusted for scope: the account must still exist and its cafe must match
+    the token's cafe_id, so a deleted or moved account loses access immediately.
+    """
+    claims = _staff_claims(authorization)
+    user = db.scalar(select(StaffUser).where(StaffUser.username == claims["sub"]))
+    if user is None or user.cafe_id != claims["cafe_id"]:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired staff token.",
+        )
+    return user.cafe_id

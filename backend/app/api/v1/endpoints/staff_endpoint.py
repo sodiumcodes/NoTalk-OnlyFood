@@ -4,7 +4,7 @@ from fastapi import BackgroundTasks, Depends, Query, Request
 from sqlalchemy.orm import Session
 from app.api.v1.router import staff_auth_router, staff_router as router
 from app.core.rate_limit import staff_login_limiter
-from app.core.security import verify_staff_token
+from app.core.security import get_staff_cafe_id
 from app.database.connection import get_db
 from app.schemas.order_schema import OrderResponse
 from app.schemas.staff_schema import (
@@ -34,7 +34,7 @@ def get_orders(
     status: str | None = None,
     limit: int = Query(default=50, ge=1, le=100),
     offset: int = Query(default=0, ge=0),
-    cafe_id: str = Depends(verify_staff_token),
+    cafe_id: str = Depends(get_staff_cafe_id),
     db: Session = Depends(get_db),
 ) -> list[OrderResponse]:
     """List incoming orders for the staff user's cafe, newest first."""
@@ -44,7 +44,7 @@ def get_orders(
 @router.get("/orders/{order_id}", response_model=OrderResponse)
 def get_single_order(
     order_id: int,
-    cafe_id: str = Depends(verify_staff_token),
+    cafe_id: str = Depends(get_staff_cafe_id),
     db: Session = Depends(get_db),
 ) -> OrderResponse:
     """Retrieve details for a single cafe-scoped order."""
@@ -55,7 +55,7 @@ def get_single_order(
 def update_status(
     order_id: int,
     payload: OrderStatusUpdate,
-    cafe_id: str = Depends(verify_staff_token),
+    cafe_id: str = Depends(get_staff_cafe_id),
     db: Session = Depends(get_db),
 ) -> OrderResponse:
     """Update order lifecycle status within the staff user's cafe."""
@@ -66,7 +66,7 @@ def update_status(
 def get_menu_items(
     limit: int = Query(default=100, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
-    cafe_id: str = Depends(verify_staff_token),
+    cafe_id: str = Depends(get_staff_cafe_id),
     db: Session = Depends(get_db),
 ) -> list[MenuItemStaffResponse]:
     """List menu items for the staff user's cafe."""
@@ -75,7 +75,7 @@ def get_menu_items(
 
 @router.get("/menu/review", response_model=list[MenuItemStaffResponse])
 def get_items_for_review(
-    cafe_id: str = Depends(verify_staff_token),
+    cafe_id: str = Depends(get_staff_cafe_id),
     db: Session = Depends(get_db),
 ) -> list[MenuItemStaffResponse]:
     """List items with unreviewed inferred fields for the staff user's cafe."""
@@ -87,7 +87,7 @@ def toggle_availability(
     item_id: int,
     payload: ItemAvailabilityUpdate,
     background_tasks: BackgroundTasks,
-    cafe_id: str = Depends(verify_staff_token),
+    cafe_id: str = Depends(get_staff_cafe_id),
     db: Session = Depends(get_db),
 ) -> MenuItemStaffResponse:
     """Toggle availability; the dish is re-embedded only if its embedding is missing or outdated."""
@@ -101,7 +101,7 @@ def review_menu_item(
     item_id: int,
     payload: MenuItemReviewUpdate,
     background_tasks: BackgroundTasks,
-    cafe_id: str = Depends(verify_staff_token),
+    cafe_id: str = Depends(get_staff_cafe_id),
     db: Session = Depends(get_db),
 ) -> MenuItemStaffResponse:
     """Correct inferred fields and clear needs_review flag."""

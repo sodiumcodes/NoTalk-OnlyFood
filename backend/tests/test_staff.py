@@ -105,6 +105,63 @@ def test_jwt_rejects_missing_default_or_short_secret(monkeypatch, bad_secret):
     assert exc_info.value.status_code == 401
 
 
+def test_staff_scope_comes_from_database(monkeypatch):
+    monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", "test-secret-key-at-least-32-chars")
+    token = security.create_staff_token("staff_cafe002", "CAFE002")
+    db = MagicMock()
+
+    db.scalar.return_value = StaffUser(id=2, cafe_id="CAFE002", username="staff_cafe002", password_hash="x")
+    assert security.get_staff_cafe_id(f"Bearer {token}", db) == "CAFE002"
+
+    # Account deleted after the token was issued.
+    db.scalar.return_value = None
+    with pytest.raises(HTTPException) as exc:
+        security.get_staff_cafe_id(f"Bearer {token}", db)
+    assert exc.value.status_code == 401
+
+    # Account moved to another cafe: the old token no longer grants access.
+    db.scalar.return_value = StaffUser(id=2, cafe_id="CAFE001", username="staff_cafe002", password_hash="x")
+    with pytest.raises(HTTPException) as exc:
+        security.get_staff_cafe_id(f"Bearer {token}", db)
+    assert exc.value.status_code == 401
+
+
+def test_cafe2_staff_cannot_reach_cafe1_order_or_menu_item(monkeypatch):
+    """Every staff query is filtered by the caller's cafe, so another cafe's rows come back as 404."""
+    from fastapi.testclient import TestClient
+    from app.database.connection import get_db
+    from app.main import app
+
+    monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", "test-secret-key-at-least-32-chars")
+    token = security.create_staff_token("staff_cafe002", "CAFE002")
+    staff = StaffUser(id=2, cafe_id="CAFE002", username="staff_cafe002", password_hash="x")
+    statements = []
+
+    def scalar(stmt):
+        statements.append(stmt)
+        # The staff lookup succeeds; any cafe-scoped row lookup finds nothing for CAFE002.
+        return staff if stmt.column_descriptions[0]["entity"] is StaffUser else None
+
+    db = MagicMock()
+    db.scalar.side_effect = scalar
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        client = TestClient(app)
+        headers = {"Authorization": f"Bearer {token}"}
+        assert client.get("/api/v1/staff/orders/1", headers=headers).status_code == 404
+        assert client.patch("/api/v1/staff/orders/1", json={"status": "preparing"}, headers=headers).status_code == 404
+        assert client.patch("/api/v1/staff/menu/1/availability", json={"is_available": False}, headers=headers).status_code == 404
+        assert client.patch("/api/v1/staff/menu/1", json={"needs_review": False}, headers=headers).status_code == 404
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+
+    row_lookups = [s for s in statements if s.column_descriptions[0]["entity"] is not StaffUser]
+    assert len(row_lookups) == 4
+    for stmt in row_lookups:
+        params = stmt.compile().params.values()
+        assert "CAFE002" in params and "CAFE001" not in params
+
+
 def test_staff_login_is_rate_limited(monkeypatch):
     from fastapi.testclient import TestClient
     from app.api.v1.endpoints import staff_endpoint
