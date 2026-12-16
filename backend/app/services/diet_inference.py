@@ -6,18 +6,24 @@ from app.core.dietary import DIET_LABELS, DietLabel
 DIET_SYSTEM_PROMPT = (
     "You classify cafe menu items into veg, non_veg, egg, or unclear using ONLY the item's "
     "name, description, and allergens text. Never guess. Use 'unclear' if the description does "
-    "not clearly indicate diet. Provide a short reason quoting the relevant phrase."
+    "not clearly indicate diet. Provide a short reason quoting the relevant phrase from THAT item. "
+    "Return one result per item with its [index] and its exact name."
 )
 
 
 class DietItemClassification(BaseModel):
     index: int
+    name: str
     diet_label: DietLabel
     reason: str
 
 
 class DietBatchResponse(BaseModel):
     results: list[DietItemClassification]
+
+
+def _norm(name: str) -> str:
+    return " ".join(str(name).lower().split())
 
 
 def infer_diet_batch(items: list[dict], llm, batch_size: int = 10) -> list[tuple[str, str]]:
@@ -40,8 +46,13 @@ def infer_diet_batch(items: list[dict], llm, batch_size: int = 10) -> list[tuple
                 HumanMessage(content="Classify each item:\n" + "\n".join(lines)),
             ])
             for entry in resp.results:
-                if 0 <= entry.index < len(batch) and entry.diet_label in DIET_LABELS:
-                    results[start + entry.index] = (entry.diet_label, entry.reason.strip() or "Inferred from description")
+                # The model sometimes shifts indexes, pairing one dish's reason with another
+                # (e.g. a pizza got a burger's reason). Only accept a result that names its own dish.
+                if not (0 <= entry.index < len(batch)) or entry.diet_label not in DIET_LABELS:
+                    continue
+                if _norm(entry.name) != _norm(batch[entry.index]["name"]):
+                    continue
+                results[start + entry.index] = (entry.diet_label, entry.reason.strip() or "Inferred from description")
         except Exception:
             # Fail safe: leave batch items as 'unclear' rather than guessing.
             continue

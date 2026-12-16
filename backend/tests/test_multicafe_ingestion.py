@@ -49,14 +49,23 @@ def test_diet_inference_and_fallback():
     fake_llm = MagicMock()
     fake_llm.with_structured_output.return_value.invoke.return_value = DietBatchResponse(
         results=[
-            DietItemClassification(index=0, diet_label="veg", reason="paneer"),
-            DietItemClassification(index=1, diet_label="non_veg", reason="chicken"),
-            DietItemClassification(index=2, diet_label="egg", reason="boiled egg"),
-            DietItemClassification(index=3, diet_label="unclear", reason="not specified"),
+            DietItemClassification(index=0, name="Paneer", diet_label="veg", reason="paneer"),
+            DietItemClassification(index=1, name="chicken", diet_label="non_veg", reason="chicken"),
+            DietItemClassification(index=2, name="Toast", diet_label="egg", reason="boiled egg"),
+            DietItemClassification(index=3, name="Special", diet_label="unclear", reason="not specified"),
         ]
     )
     items = [{"name": n, "description": d} for n, d in [("Paneer", "Paneer"), ("Chicken", "Chicken"), ("Toast", "Boiled egg"), ("Special", "House special")]]
     assert [r[0] for r in infer_diet_batch(items, fake_llm)] == ["veg", "non_veg", "egg", "unclear"]
+
+    # A result whose name doesn't match the dish at its index is dropped, not applied to the wrong dish.
+    fake_llm.with_structured_output.return_value.invoke.return_value = DietBatchResponse(
+        results=[
+            DietItemClassification(index=0, name="Chicken", diet_label="non_veg", reason="chicken"),
+            DietItemClassification(index=1, name="Chicken", diet_label="non_veg", reason="chicken"),
+        ]
+    )
+    assert infer_diet_batch(items, fake_llm)[:2] == [("unclear", "Not specified in description"), ("non_veg", "chicken")]
 
     # LLM failure falls back to unclear
     fake_llm.with_structured_output.return_value.invoke.side_effect = RuntimeError("timeout")
