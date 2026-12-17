@@ -3,7 +3,7 @@ import hashlib, json, secrets
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from uuid import UUID
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.core.config import settings
@@ -16,6 +16,7 @@ from app.errors.order_error import (
     OrderCancelError,
     OrderForbiddenError,
     OrderNotFoundError,
+    TableInUseError,
 )
 from app.errors.session_error import SessionNotFoundError
 from app.schemas.order_schema import OrderItemResponse, OrderResponse
@@ -53,6 +54,7 @@ def _format_order(order: Order, server_time: datetime | None = None) -> OrderRes
         status=order.status, 
         order_type=order.order_type,
         table_number=order.table_number, 
+        customer_name=order.customer_name,
         contact=order.contact, 
         total=order.total_amount, 
         items=items,
@@ -98,19 +100,53 @@ def _replay_order(db: Session, session_id: UUID, idempotency_key: str, req_hash:
     return _format_order(record.order)
 
 
+OPEN_ORDER_STATUSES = ("placed", "preparing", "ready")
+
+
+def _check_table_free(db: Session, cafe_id: str, table_number: str, session_id: UUID,
+                      device_id: UUID | None) -> None:
+    """Refuse a table another customer holds: they have an open dine-in order there from the last
+    TABLE_HOLD_HOURS. The same session or the same browser (device_id) may reuse its own table."""
+    # Serialise claims of one table so two customers can't take it at the same moment.
+    db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"table:{cafe_id}:{table_number}"})
+    db_now = _get_db_now(db)
+    # IS NOT DISTINCT FROM keeps orders whose session was removed (NULL) counted as "someone else"
+    same_customer = Order.session_id.is_not_distinct_from(session_id)
+    if device_id is not None:
+        same_customer = or_(same_customer, Order.device_id.is_not_distinct_from(device_id))
+    held_by_other = db.scalar(
+        select(Order.id).where(
+            Order.cafe_id == cafe_id,
+            Order.order_type == "dine_in",
+            Order.table_number == table_number,
+            Order.status.in_(OPEN_ORDER_STATUSES),
+            Order.created_at > db_now - timedelta(hours=settings.TABLE_HOLD_HOURS),
+            ~same_customer,
+        ).limit(1)
+    )
+    if held_by_other is not None:
+        raise TableInUseError(int(table_number))
+
+
 def create_order(db: Session, session_id: UUID, order_type: str, cart_version: int,
-                 table_number: str | None, contact: str | None, idempotency_key: str) -> OrderResponse:
+                 table_number: int | None, contact: str | None, idempotency_key: str,
+                 customer_name: str | None = None, device_id: UUID | None = None) -> OrderResponse:
     """Place an order from the session's cart in a single locked transaction."""
-    req_hash = _hash_request({
+    table = str(table_number) if table_number is not None else None
+    hashed = {
         "session_id": str(session_id),
         "order_type": order_type,
-        "table": table_number,
-        "contact": contact
-    })
+        "table": table,
+        "contact": contact,
+    }
+    if customer_name is not None:
+        hashed["customer_name"] = customer_name
+    req_hash = _hash_request(hashed)
 
     try:
         return _create_order_locked(
-            db, session_id, order_type, cart_version, table_number, contact, idempotency_key, req_hash
+            db, session_id, order_type, cart_version, table, contact, idempotency_key, req_hash,
+            customer_name, device_id,
         )
     except IntegrityError:
         # The unique key is the last line of defence: hand back the winner's order.
@@ -127,7 +163,8 @@ def create_order(db: Session, session_id: UUID, order_type: str, cart_version: i
 
 def _create_order_locked(db: Session, session_id: UUID, order_type: str, cart_version: int,
                          table_number: str | None, contact: str | None, idempotency_key: str,
-                         req_hash: str) -> OrderResponse:
+                         req_hash: str, customer_name: str | None = None,
+                         device_id: UUID | None = None) -> OrderResponse:
     # Nothing here may commit before the final commit, or the locks are released early.
 
     # 1. Lock the session and validate it exists
@@ -166,6 +203,10 @@ def _create_order_locked(db: Session, session_id: UUID, order_type: str, cart_ve
     if current_cart.unavailable_lines:
         raise ItemUnavailableError(current_cart)
 
+    # 5b. A dine-in table can't be taken while another customer's order there is open
+    if order_type == "dine_in" and table_number is not None:
+        _check_table_free(db, chat_session.cafe_id, table_number, session_id, device_id)
+
     order_items_to_create, total_amount = [], Decimal("0.00")
 
     for l in lines_data:
@@ -192,6 +233,8 @@ def _create_order_locked(db: Session, session_id: UUID, order_type: str, cart_ve
         order_type=order_type, 
         table_number=table_number,
         contact=contact, 
+        customer_name=customer_name,
+        device_id=device_id,
         status="placed", 
         total_amount=total_amount, 
         items=order_items_to_create,

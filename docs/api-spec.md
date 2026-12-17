@@ -137,11 +137,15 @@ Request:
   "session_id": "uuid",
   "order_type": "dine_in",
   "cart_version": 4,
-  "table_number": "7",
-  "contact": null
+  "table_number": 7,
+  "customer_name": null,
+  "contact": null,
+  "device_id": "uuid (optional)"
 }
 ```
-Rules: `dine_in` requires `table_number`; `takeaway` requires `contact` (name or phone). `cart_version` must match the current cart version. Availability and prices are re-checked from the database. The order, order items and idempotency record are written in one transaction; the cart is emptied and the session becomes `completed`.
+Rules: `dine_in` requires `table_number`, a whole number from 1 to 50 (`"7"` is accepted; `0`, `51`, `2.5`, `"abc"` get `422`). `takeaway` requires `customer_name` (trimmed, 1-50 characters) and `contact`, a phone number of 10-15 digits with an optional leading `+` (spaces, dashes and brackets are stripped). `device_id` is a random id the browser keeps across visits.
+
+Table lock: a table is held by the customer who has an open (`placed`, `preparing` or `ready`) dine-in order there at the same cafe, placed in the last `TABLE_HOLD_HOURS` (2). The same session or the same `device_id` can order at it again; anyone else gets `409` with `detail` `{ "code": "table_in_use", "message": "Table 24 is already in use. Please check your table number.", "table_number": 24 }`. The table is free again once those orders are completed or cancelled, or 2 hours after the last of them was placed. Claims of one table are serialised with a Postgres advisory lock. `cart_version` must match the current cart version. Availability and prices are re-checked from the database. The order, order items and idempotency record are written in one transaction; the cart is emptied and the session becomes `completed`.
 
 Response `201`:
 ```json
@@ -150,6 +154,7 @@ Response `201`:
   "status": "placed",
   "order_type": "dine_in",
   "table_number": "7",
+  "customer_name": null,
   "contact": null,
   "total": 440.00,
   "items": [
@@ -165,7 +170,7 @@ Response `201`:
   "message": "Your order is placed. Our staff will share the final bill and payment QR with you."
 }
 ```
-Errors: `409` an item is no longer available (`detail` is `{ "code": "item_unavailable", "message": "...", "unavailable_items": [ { "item_id": 7, "name": "Cold Coffee" } ], "cart": { ... } }`), a stale `cart_version` (`detail` is the current cart), an idempotency key reused with a different request, or a session that is completed or closed; `410` session expired; `422` missing header, missing table or contact, or empty cart; `404` unknown session; `429` rate limited.
+Errors: `409` an item is no longer available (`detail` is `{ "code": "item_unavailable", "message": "...", "unavailable_items": [ { "item_id": 7, "name": "Cold Coffee" } ], "cart": { ... } }`), a stale `cart_version` (`detail` is the current cart), an idempotency key reused with a different request, a table another customer holds (`table_in_use`, above), or a session that is completed or closed; `410` session expired; `422` missing header, missing table or contact, or empty cart; `404` unknown session; `429` rate limited.
 
 ### `GET /api/v1/orders/{order_id}`
 Read a placed order. Requires header `X-Order-Token: <access_token>`.
@@ -188,7 +193,7 @@ List orders (newest first), with items, special requests, order type, table or c
 ### `GET /api/v1/staff/orders/{order_id}`
 One order.
 
-Staff order responses (list, detail and status change) carry `declared_allergens`, the allergies the customer declared during the visit (copied onto the order when it was placed; `[]` when none), and each item's `allergens` from the menu (`null` when the menu lists none). They never include the customer's `access_token`.
+Staff order responses (list, detail and status change) carry `declared_allergens`, the allergies the customer declared during the visit (copied onto the order when it was placed; `[]` when none), and each item's `allergens` from the menu (`null` when the menu lists none). They never include the customer's `access_token`. For takeaway orders staff get only the first name in `customer_name` and the phone's last 4 digits in `contact` (`"•••• 4821"`); the full name and phone stay in the database and in the customer's own order view.
 
 ### `PATCH /api/v1/staff/orders/{order_id}`
 `{ "status": "preparing" }`. Allowed moves: `placed → preparing | completed`, `preparing → ready | completed`, `ready → completed`. Any other move returns `409`.

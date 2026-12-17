@@ -48,7 +48,9 @@ function timeAgo(iso, now) {
 
 function orderWhere(order) {
   if (order.order_type === "dine_in") return order.table_number ? `Dine-In • Table ${order.table_number}` : "Dine-In";
-  return order.contact ? `Takeaway • ${order.contact}` : "Takeaway";
+  // The API sends staff only the first name and a masked phone (•••• 1234).
+  const who = [order.customer_name, order.contact].filter(Boolean).join(" • ");
+  return who ? `Takeaway • ${who}` : "Takeaway";
 }
 
 function OrderCard({ order, now, isNew, updatingStatus, onUpdateStatus }) {

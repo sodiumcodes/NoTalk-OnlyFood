@@ -6,12 +6,36 @@ import Icon from "./Icon";
 import { placeOrder } from "../lib/api";
 import { formatPrice } from "../lib/format";
 
+const TABLE_MIN = 1;
+const TABLE_MAX = 50;
+const NAME_MAX = 50;
+
+// Random id kept in this browser across visits, so a returning customer can reuse their own table.
+function getDeviceId() {
+  try {
+    let id = window.localStorage.getItem("cafe_device_id");
+    if (!id) {
+      id = window.crypto?.randomUUID?.() || null;
+      if (id) window.localStorage.setItem("cafe_device_id", id);
+    }
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+const isValidTable = (v) => /^\d+$/.test(v) && Number(v) >= TABLE_MIN && Number(v) <= TABLE_MAX;
+const normalizePhone = (v) => v.replace(/[\s\-().]/g, "");
+const isValidPhone = (v) => /^\+?\d{10,15}$/.test(normalizePhone(v));
+
 // Checkout: dine-in/takeaway, table/contact validation and idempotent confirm (design screen F)
 export default function OrderModal({ sessionId, cart, itemCount, isOpen, onClose, onSuccess, onStaleCart }) {
   const [orderType, setOrderType] = useState("dine_in");
   const [tableNumber, setTableNumber] = useState("");
+  const [customerName, setCustomerName] = useState("");
   const [contact, setContact] = useState("");
   const [fieldError, setFieldError] = useState("");
+  const [nameError, setNameError] = useState("");
   const [bannerError, setBannerError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -33,26 +57,42 @@ export default function OrderModal({ sessionId, cart, itemCount, isOpen, onClose
     if (submitting) return;
     setBannerError("");
     setFieldError("");
+    setNameError("");
     onClose();
   };
 
   const switchType = (type) => {
     setOrderType(type);
     setFieldError("");
+    setNameError("");
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setFieldError("");
+    setNameError("");
     setBannerError("");
 
-    if (orderType === "dine_in" && !tableNumber.trim()) {
-      setFieldError("Table number is required for dine-in.");
+    const table = tableNumber.trim();
+    const name = customerName.trim().replace(/\s+/g, " ");
+    if (orderType === "dine_in" && !isValidTable(table)) {
+      setFieldError(`Enter a table number from ${TABLE_MIN} to ${TABLE_MAX}.`);
       return;
     }
-    if (orderType === "takeaway" && !contact.trim()) {
-      setFieldError("Name or phone number is required for takeaway.");
-      return;
+    if (orderType === "takeaway") {
+      let bad = false;
+      if (!name) {
+        setNameError("Please enter your name.");
+        bad = true;
+      } else if (name.length > NAME_MAX) {
+        setNameError(`Name can be at most ${NAME_MAX} characters.`);
+        bad = true;
+      }
+      if (!isValidPhone(contact)) {
+        setFieldError("Enter a valid phone number.");
+        bad = true;
+      }
+      if (bad) return;
     }
 
     setSubmitting(true);
@@ -61,14 +101,18 @@ export default function OrderModal({ sessionId, cart, itemCount, isOpen, onClose
         session_id: sessionId,
         order_type: orderType,
         cart_version: cart.version,
-        table_number: orderType === "dine_in" ? tableNumber.trim() : null,
-        contact: orderType === "takeaway" ? contact.trim() : null,
+        table_number: orderType === "dine_in" ? Number(table) : null,
+        customer_name: orderType === "takeaway" ? name : null,
+        contact: orderType === "takeaway" ? normalizePhone(contact) : null,
+        device_id: getDeviceId(),
       };
       const orderResult = await placeOrder(payload, getIdempotencyKey());
       onSuccess(orderResult);
     } catch (err) {
       if (err.status === 409) {
-        if (err.detail?.code === "item_unavailable") {
+        if (err.detail?.code === "table_in_use") {
+          setFieldError(err.detail.message);
+        } else if (err.detail?.code === "item_unavailable") {
           onStaleCart(err.detail.cart);
           setBannerError(err.detail.message);
         } else if (typeof err.detail === "object" && err.detail?.version) {
@@ -104,7 +148,7 @@ export default function OrderModal({ sessionId, cart, itemCount, isOpen, onClose
 
   return (
     <Dialog isOpen={isOpen} onClose={handleClose} labelledBy="checkout-title" className="bg-surface lg:max-w-[460px]">
-      <form onSubmit={handleSubmit} className="p-xl lg:p-2xl flex flex-col gap-lg overflow-y-auto">
+      <form noValidate onSubmit={handleSubmit} className="p-xl lg:p-2xl flex flex-col gap-lg overflow-y-auto">
         <header className="flex items-start justify-between">
           <div>
             <h2 id="checkout-title" className="font-headline text-headline-md text-espresso">Confirm Order</h2>
@@ -142,10 +186,21 @@ export default function OrderModal({ sessionId, cart, itemCount, isOpen, onClose
           <label className="flex flex-col gap-xs">
             <span className="font-label text-label-md text-espresso">Table Number *</span>
             <input
-              type="text"
+              type="number"
               inputMode="numeric"
+              min={TABLE_MIN}
+              max={TABLE_MAX}
+              step={1}
               value={tableNumber}
-              onChange={(e) => setTableNumber(e.target.value)}
+              onChange={(e) => {
+                setTableNumber(e.target.value);
+                setFieldError("");
+              }}
+              // Whole numbers only: no signs, decimals or exponents
+              onKeyDown={(e) => {
+                if (["e", "E", "+", "-", ".", ","].includes(e.key)) e.preventDefault();
+              }}
+              onWheel={(e) => e.currentTarget.blur()}
               placeholder="e.g. 7"
               disabled={submitting}
               aria-invalid={!!fieldError}
@@ -154,19 +209,44 @@ export default function OrderModal({ sessionId, cart, itemCount, isOpen, onClose
             {fieldError && <span className="font-body text-body-sm text-brick-red">{fieldError}</span>}
           </label>
         ) : (
-          <label className="flex flex-col gap-xs">
-            <span className="font-label text-label-md text-espresso">Name or Phone *</span>
-            <input
-              type="text"
-              value={contact}
-              onChange={(e) => setContact(e.target.value)}
-              placeholder="e.g. Priya or 9876543210"
-              disabled={submitting}
-              aria-invalid={!!fieldError}
-              className={inputCls(!!fieldError)}
-            />
-            {fieldError && <span className="font-body text-body-sm text-brick-red">{fieldError}</span>}
-          </label>
+          <>
+            <label className="flex flex-col gap-xs">
+              <span className="font-label text-label-md text-espresso">Name *</span>
+              <input
+                type="text"
+                autoComplete="given-name"
+                maxLength={NAME_MAX}
+                value={customerName}
+                onChange={(e) => {
+                  setCustomerName(e.target.value);
+                  setNameError("");
+                }}
+                placeholder="e.g. Priya"
+                disabled={submitting}
+                aria-invalid={!!nameError}
+                className={inputCls(!!nameError)}
+              />
+              {nameError && <span className="font-body text-body-sm text-brick-red">{nameError}</span>}
+            </label>
+            <label className="flex flex-col gap-xs">
+              <span className="font-label text-label-md text-espresso">Phone *</span>
+              <input
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={contact}
+                onChange={(e) => {
+                  setContact(e.target.value);
+                  setFieldError("");
+                }}
+                placeholder="e.g. 9876543210"
+                disabled={submitting}
+                aria-invalid={!!fieldError}
+                className={inputCls(!!fieldError)}
+              />
+              {fieldError && <span className="font-body text-body-sm text-brick-red">{fieldError}</span>}
+            </label>
+          </>
         )}
 
         {lines.length > 0 && (

@@ -117,7 +117,9 @@ CREATE TABLE orders (
   access_token  TEXT NOT NULL,     -- customer reads/cancels the order with it (X-Order-Token)
   order_type    TEXT NOT NULL CHECK (order_type IN ('dine_in','takeaway')),
   table_number  TEXT,              -- required for dine_in
-  contact       TEXT,              -- name or phone, required for takeaway
+  contact       TEXT,              -- phone number, required for takeaway (staff see only the last 4 digits)
+  customer_name TEXT,              -- takeaway customer's name (staff see only the first name)
+  device_id     UUID,              -- browser's random id; lets a returning customer reuse their own table
   status        TEXT NOT NULL DEFAULT 'placed'
                 CHECK (status IN ('placed','preparing','ready','completed','cancelled')),
   total_amount  NUMERIC(10,2) NOT NULL CHECK (total_amount >= 0),
@@ -167,7 +169,7 @@ CREATE TABLE llm_fallback_log (
 - **Totals:** `line_total = unit_price * quantity` and `total_amount = sum(line_total)`, computed in Python from DB prices.
 - **Cart concurrency:** every successful cart mutation increments `carts.version`. The API requires `expected_version`; in a transaction the cart row is locked (`FOR UPDATE`) and the version compared. A mismatch means the client is stale and receives `409` with the latest cart. The cart row is created on first use with `INSERT ... ON CONFLICT DO NOTHING`.
 - **Order idempotency:** the unique `(session_id, idempotency_key)` constraint prevents duplicate successful orders. A hash of the normalized request is stored; same key + same request rebuilds the response from the stored order, while same key + different request returns `409`. The order, order items, idempotency record, emptied cart and `completed` session status are written in one transaction.
-- **Retention:** `RETENTION_DAYS` (default 30). `scripts/cleanup_retention.py` deletes older `chat_messages` and `llm_fallback_log` rows, deletes older sessions that never placed an order (with their carts), clears `orders.contact` and `orders.declared_allergens`, and clears `sessions.preferences` (allergy and diet answers) once a session has been idle for the period. Order and order-item records are kept. Run it on a schedule; document any exception before launch.
+- **Retention:** `RETENTION_DAYS` (default 30). `scripts/cleanup_retention.py` deletes older `chat_messages` and `llm_fallback_log` rows, deletes older sessions that never placed an order (with their carts), clears `orders.contact`, `orders.customer_name` and `orders.declared_allergens`, and clears `sessions.preferences` (allergy and diet answers) once a session has been idle for the period. Order and order-item records are kept. Run it on a schedule; document any exception before launch.
 - **Embedding dimension:** `EMBEDDING_DIM` is 2048. Changing embedding models requires altering the vector column and index and re-embedding everything.
 - **Embedded text:** `Name: … / Category: … / Description: … / Allergens: …`, built by `menu_service.build_embedding_text`; blank optional values are written as "Not specified".
 - **HNSW:** the index is an implementation choice, not a requirement. Queries set `hnsw.iterative_scan = strict_order` so the cafe, availability, diet and allergen filters never shrink the result below `RETRIEVAL_TOP_K`. Benchmark against exact vector search on a representative menu before launch; for a few hundred items, exact search may be adequate.

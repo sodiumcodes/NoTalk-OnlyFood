@@ -74,7 +74,7 @@ def cleanup_retention(db: Session, days: int | None = None, dry_run: bool = Fals
     if session_ids:
         db.execute(delete(ChatSession).where(ChatSession.id.in_(session_ids)))
     if order_ids:
-        db.execute(update(Order).where(Order.id.in_(order_ids)).values(contact=None))
+        db.execute(update(Order).where(Order.id.in_(order_ids)).values(contact=None, customer_name=None))
     if order_allergy_ids:
         db.execute(update(Order).where(Order.id.in_(order_allergy_ids)).values(declared_allergens=None))
 

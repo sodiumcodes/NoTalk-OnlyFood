@@ -16,7 +16,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
@@ -70,6 +70,15 @@ class Order(Base):
             "cafe_id",
             "created_at",
         ),
+        # Table-lock lookup: open dine-in orders per cafe and table.
+        Index(
+            "ix_orders_cafe_table_open",
+            "cafe_id",
+            "table_number",
+            postgresql_where=text(
+                "order_type = 'dine_in' AND status IN ('placed', 'preparing', 'ready')"
+            ),
+        ),
     )
 
     id: Mapped[int] = mapped_column(
@@ -111,8 +120,21 @@ class Order(Base):
         nullable=True,
     )
 
+    # Takeaway phone number.
     contact: Mapped[str | None] = mapped_column(
         Text,
+        nullable=True,
+    )
+
+    # Takeaway customer's name. Staff only ever see the first name.
+    customer_name: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    # Random id the customer's browser keeps across visits; lets them reuse their own table.
+    device_id: Mapped[UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True),
         nullable=True,
     )
 

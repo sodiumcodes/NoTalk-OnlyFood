@@ -39,7 +39,8 @@ export function orderTypeLabel(order) {
   if (order?.order_type === "dine_in") {
     return order.table_number ? `Dine-In • Table ${order.table_number}` : "Dine-In";
   }
-  return order?.contact ? `Takeaway (${order.contact})` : "Takeaway";
+  const who = [order?.customer_name, order?.contact].filter(Boolean).join(", ");
+  return who ? `Takeaway (${who})` : "Takeaway";
 }
 
 export const capitalize = (s) => String(s).charAt(0).toUpperCase() + String(s).slice(1);

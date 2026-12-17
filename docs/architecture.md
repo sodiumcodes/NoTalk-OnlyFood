@@ -116,7 +116,7 @@ The customer page polls `GET /api/v1/orders/{id}` (with the order's token) every
 
 ## 8. Data retention
 
-`scripts/cleanup_retention.py` (supports `--dry-run`) applies `RETENTION_DAYS` (default 30): it deletes old chat messages and fallback logs, deletes old sessions that never ordered with their carts, clears `orders.contact` and `orders.declared_allergens`, and clears `sessions.preferences` of sessions idle for the period. Order records stay. It should run on a schedule; decide and document any operational or legal exception before launch.
+`scripts/cleanup_retention.py` (supports `--dry-run`) applies `RETENTION_DAYS` (default 30): it deletes old chat messages and fallback logs, deletes old sessions that never ordered with their carts, clears `orders.contact`, `orders.customer_name` and `orders.declared_allergens`, and clears `sessions.preferences` of sessions idle for the period. Order records stay. It should run on a schedule; decide and document any operational or legal exception before launch.
 
 ## 9. Model routing
 

@@ -27,6 +27,8 @@ def place_order(
         cart_version=payload.cart_version,
         table_number=payload.table_number,
         contact=payload.contact,
+        customer_name=payload.customer_name,
+        device_id=payload.device_id,
         idempotency_key=idempotency_key.strip(),
     )
 

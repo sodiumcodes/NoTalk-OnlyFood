@@ -12,12 +12,27 @@ from app.services.menu_service import calculate_content_hash
 from app.services.order_service import _format_order as _format_customer_order
 
 
+def _first_name(name: str | None) -> str | None:
+    parts = (name or "").split()
+    return parts[0] if parts else None
+
+
+def _mask_phone(phone: str | None) -> str | None:
+    digits = "".join(ch for ch in (phone or "") if ch.isdigit())
+    if not digits:
+        return None
+    return "•••• " + digits[-4:]
+
+
 def _format_order(order: Order) -> OrderResponse:
     """Staff view of an order: the customer's declared allergies plus each dish's allergens."""
     res = _format_customer_order(order)
     # The customer's order token is theirs alone; staff never need it.
     res.access_token = None
     res.cancel_deadline = None
+    # Staff get only what they need to hand over a takeaway: first name and the phone's last 4 digits.
+    res.customer_name = _first_name(order.customer_name)
+    res.contact = _mask_phone(order.contact)
     for line, item in zip(res.items, order.items or []):
         menu_item = getattr(item, "menu_item", None)
         # None means the menu doesn't list allergens for this dish (or it was removed).

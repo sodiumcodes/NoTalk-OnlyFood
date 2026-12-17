@@ -33,3 +33,11 @@ class ItemUnavailableError(OrderError):
 
 class IdempotencyConflictError(OrderError):
     """An idempotency key was reused with a different request."""
+
+
+class TableInUseError(OrderError):
+    """Another customer has an open dine-in order at this table."""
+
+    def __init__(self, table_number: int):
+        self.table_number = table_number
+        super().__init__(f"Table {table_number} is already in use. Please check your table number.")

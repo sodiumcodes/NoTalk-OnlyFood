@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     # Session and order lifecycle configuration
     SESSION_IDLE_TTL_MINUTES: int = 120
     ORDER_CANCEL_WINDOW_SECONDS: int = 120
+    # A dine-in table stays held by its customer while their order is open, but at most this long.
+    TABLE_HOLD_HOURS: int = 2
     
     # Data retention
     RETENTION_DAYS: int = 30

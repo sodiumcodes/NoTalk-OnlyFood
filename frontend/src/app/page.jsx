@@ -750,6 +750,7 @@ export default function OrderingPage() {
               access_token: order.access_token,
               order_type: order.order_type,
               table_number: order.table_number,
+              customer_name: order.customer_name,
               contact: order.contact,
               total: order.total,
               created_at: order.created_at || nowIso(),

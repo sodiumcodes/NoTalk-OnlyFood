@@ -49,7 +49,7 @@ def test_idempotent_order_confirmation(client):
     assert res2.json()["order_id"] == order_id
 
     # Reusing same key with different payload is rejected with 409
-    conflict_payload = {**payload, "table_number": "99"}
+    conflict_payload = {**payload, "table_number": "9"}
     res3 = client.post("/api/v1/orders", json=conflict_payload, headers=headers)
     assert res3.status_code == 409
 
