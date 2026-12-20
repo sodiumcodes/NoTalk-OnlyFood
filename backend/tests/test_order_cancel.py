@@ -2,10 +2,11 @@
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from unittest.mock import MagicMock
+from uuid import uuid4
 import pytest
 
 from app.database.models import Order, OrderItem
-from app.errors.order_error import OrderCancelError, OrderForbiddenError
+from app.errors.order_error import OrderAllergyEditError, OrderCancelError, OrderForbiddenError
 from app.errors.staff_error import InvalidStatusTransitionError
 from app.services import order_service, staff_service
 
@@ -95,3 +96,38 @@ def test_staff_cannot_transition_cancelled_order():
 
     with pytest.raises(InvalidStatusTransitionError):
         staff_service.update_order_status(db, order_id=77, new_status="preparing", cafe_id="CAFE001")
+
+
+def test_allergies_can_be_changed_just_after_ordering():
+    order, now = _make_order(age_seconds=20)
+    order.session_id = uuid4()
+    session = MagicMock(preferences={"allergens": ["egg"]})
+    db = MagicMock()
+    db.scalar.side_effect = [order, now]
+    db.get.return_value = session
+
+    res = order_service.update_order_allergies(db, 77, "valid-token-123", ["Milk", "peanuts", "none"])
+    assert res.declared_allergens == ["milk", "peanuts"]
+    assert session.preferences["allergens"] == ["milk", "peanuts"]
+    assert (res.allergy_edit_deadline - order.created_at).total_seconds() == 30
+    db.commit.assert_called_once()
+
+
+@pytest.mark.parametrize("status,age", [("placed", 40), ("preparing", 5), ("cancelled", 5)])
+def test_allergies_locked_after_window_or_once_started(status, age):
+    order, now = _make_order(status=status, age_seconds=age)
+    db = MagicMock()
+    db.scalar.side_effect = [order, now]
+
+    with pytest.raises(OrderAllergyEditError):
+        order_service.update_order_allergies(db, 77, "valid-token-123", ["milk"])
+    db.commit.assert_not_called()
+
+
+def test_allergy_change_needs_the_order_token():
+    order, now = _make_order(age_seconds=5)
+    db = MagicMock()
+    db.scalar.side_effect = [order, now]
+
+    with pytest.raises(OrderForbiddenError):
+        order_service.update_order_allergies(db, 77, "wrong-token", ["milk"])

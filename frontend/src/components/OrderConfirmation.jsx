@@ -7,9 +7,10 @@ import AllergyIndicator from "./AllergyIndicator";
 import { formatPrice, orderTypeLabel } from "../lib/format";
 
 // Order placed screen with payment note and receipt-style summary (design screen G)
-export default function OrderConfirmation({ order, notice = null, onReset, onCancelOrder, isCancelling = false }) {
+export default function OrderConfirmation({ order, notice = null, onReset, onCancelOrder, isCancelling = false, onEditAllergies = null, allergySecondsLeft = 0 }) {
   const items = order.items || [];
   const isCancelled = order.status === "cancelled";
+  const hasAllergies = order.declared_allergens?.length > 0;
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -47,12 +48,21 @@ export default function OrderConfirmation({ order, notice = null, onReset, onCan
           </div>
         )}
 
-        {!isCancelled && order.declared_allergens?.length > 0 && (
-          <div className="flex flex-col gap-xs">
-            <AllergyIndicator allergens={order.declared_allergens} />
-            <p className="font-body text-body-sm text-taupe-accessible text-center">
-              The kitchen can see these allergies on your order.
-            </p>
+        {/* Allergies can be changed for a few seconds after ordering; after that they are read-only */}
+        {!isCancelled && (
+          <div className="flex flex-col items-center gap-xs">
+            {!hasAllergies && <p className="font-body text-body-sm text-taupe-accessible">No allergies added.</p>}
+            <AllergyIndicator
+              allergens={order.declared_allergens}
+              onEdit={onEditAllergies}
+              secondsLeft={allergySecondsLeft}
+              className={hasAllergies ? "w-full" : "!self-center"}
+            />
+            {hasAllergies && (
+              <p className="font-body text-body-sm text-taupe-accessible text-center">
+                The kitchen can see these allergies on your order.
+              </p>
+            )}
           </div>
         )}
 

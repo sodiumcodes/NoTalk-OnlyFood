@@ -20,6 +20,7 @@ STATUS_BY_ERROR: list[tuple[type[Exception], int]] = [
     (order_error.ItemUnavailableError, 409),
     (order_error.IdempotencyConflictError, 409),
     (order_error.OrderCancelError, 409),
+    (order_error.OrderAllergyEditError, 409),
     (order_error.TableInUseError, 409),
     (staff_error.StaffAuthError, 401),
     (staff_error.InvalidStatusTransitionError, 409),

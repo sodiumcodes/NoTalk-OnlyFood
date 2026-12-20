@@ -165,6 +165,7 @@ Response `201`:
   "created_at": "...",
   "cancelled_at": null,
   "cancel_deadline": "...",
+  "allergy_edit_deadline": "...",
   "server_time": "...",
   "declared_allergens": ["milk"],
   "message": "Your order is placed. Our staff will share the final bill and payment QR with you."
@@ -175,6 +176,11 @@ Errors: `409` an item is no longer available (`detail` is `{ "code": "item_unava
 ### `GET /api/v1/orders/{order_id}`
 Read a placed order. Requires header `X-Order-Token: <access_token>`.
 Response `200`: the order shape above. Errors: `401` missing token, `403` wrong token, `404` unknown order.
+
+### `PUT /api/v1/orders/{order_id}/allergies`
+Replace the allergies on an order that is still `placed`, within `ORDER_ALLERGY_EDIT_WINDOW_SECONDS` (30, plus 2 seconds for network delay) of placement. Requires `X-Order-Token`. Staff see the change on their next refresh.
+Request: `{ "allergens": ["milk", "egg"] }` (the complete list; empty means none).
+Response `200`: the order with the new `declared_allergens`. Errors: `409` already being prepared, cancelled, or the window has passed, `401`/`403`/`404` as above, `422` invalid list, `429` rate limited.
 
 ### `POST /api/v1/orders/{order_id}/cancel`
 Cancel an order that is still `placed`, within `ORDER_CANCEL_WINDOW_SECONDS` (120) of placement. Requires `X-Order-Token`. Idempotent for an already cancelled order.

@@ -5,13 +5,13 @@ import { capitalize } from "../lib/format";
 
 const listText = (allergens) => allergens.map(capitalize).join(", ");
 
-// Small countdown shown next to the Add/Edit shortcut while it is still available
-function Countdown({ seconds }) {
+// Small countdown shown next to Add/Edit on a placed order while changes are still accepted
+export function Countdown({ seconds }) {
   if (!(seconds > 0)) return null;
   return (
     <span
       className="inline-flex items-center gap-[2px] font-mono text-[11px] leading-none tabular-nums text-taupe-accessible"
-      aria-label={`${seconds} seconds left to change allergies here`}
+      aria-label={`${seconds} seconds left to change allergies`}
     >
       <Icon name="clock" className="w-3 h-3" />
       0:{String(seconds).padStart(2, "0")}

@@ -89,6 +89,7 @@ class OrderResponse(BaseModel):
     created_at: datetime | None = None
     cancelled_at: datetime | None = None
     cancel_deadline: datetime | None = None
+    allergy_edit_deadline: datetime | None = None
     server_time: datetime | None = None
     # Allergies the customer declared during the visit ([] when none).
     declared_allergens: list[str] = Field(default_factory=list)

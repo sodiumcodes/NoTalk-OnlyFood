@@ -30,6 +30,7 @@ def _format_order(order: Order) -> OrderResponse:
     # The customer's order token is theirs alone; staff never need it.
     res.access_token = None
     res.cancel_deadline = None
+    res.allergy_edit_deadline = None
     # Staff get only what they need to hand over a takeaway: first name and the phone's last 4 digits.
     res.customer_name = _first_name(order.customer_name)
     res.contact = _mask_phone(order.contact)
