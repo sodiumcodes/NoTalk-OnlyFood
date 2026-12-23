@@ -6,6 +6,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 # config.py -> core -> app -> backend -> project root
 BASE_DIR = Path(__file__).resolve().parents[3]
 
+def split_api_keys(value: str | None) -> list[str]:
+    """Return the keys in an API key variable, which may hold several separated by commas."""
+    keys = (key.strip() for key in (value or "").split(","))
+    return list(dict.fromkeys(key for key in keys if key))
+
+
 class Settings(BaseSettings):
 
     # Application settings
@@ -37,6 +43,7 @@ class Settings(BaseSettings):
     # Session and order lifecycle configuration
     SESSION_IDLE_TTL_MINUTES: int = 120
     ORDER_CANCEL_WINDOW_SECONDS: int = 120
+    ORDER_ALLERGY_EDIT_WINDOW_SECONDS: int = 30
     # A dine-in table stays held by its customer while their order is open, but at most this long.
     TABLE_HOLD_HOURS: int = 2
     
@@ -55,6 +62,7 @@ class Settings(BaseSettings):
     EMBEDDING_MODEL: str 
     EMBEDDING_DIM: int = 2048
     EMBEDDING_BATCH_SIZE: int = 10
+    # One key, or several separated by commas
     OPENROUTER_API_KEY: str
     OPENROUTER_BASE_URL: str = "https://openrouter.ai/api/v1"
 
@@ -63,6 +71,7 @@ class Settings(BaseSettings):
     LLM_TEMPERATURE: float = 0.0
     LLM_TIMEOUT_SECONDS: float = 15.0
     PRIMARY_LLM_PROVIDER: str = "groq"
+    # One key, or several separated by commas
     GROQ_API_KEY: str | None = None
 
     # Staff authentication (staff login is disabled until a strong secret is set)

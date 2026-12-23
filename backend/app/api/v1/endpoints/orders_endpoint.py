@@ -4,8 +4,9 @@ from sqlalchemy.orm import Session
 from app.api.v1.router import order_router as router
 from app.core.rate_limit import order_limiter
 from app.database.connection import get_db
+from app.schemas.chat_schema import AllergiesUpdate
 from app.schemas.order_schema import OrderCreateRequest, OrderResponse
-from app.services.order_service import cancel_order, create_order, get_order_for_customer
+from app.services.order_service import cancel_order, create_order, get_order_for_customer, update_order_allergies
 
 
 @router.post("", response_model=OrderResponse, status_code=201)
@@ -45,6 +46,23 @@ def get_customer_order(
     if not order_token or not order_token.strip():
         raise HTTPException(status_code=401, detail="X-Order-Token header is required.")
     return get_order_for_customer(db=db, order_id=order_id, access_token=order_token.strip())
+
+
+@router.put("/{order_id}/allergies", response_model=OrderResponse)
+def update_customer_order_allergies(
+    order_id: int,
+    payload: AllergiesUpdate,
+    request: Request,
+    order_token: str | None = Header(default=None, alias="X-Order-Token"),
+    db: Session = Depends(get_db),
+) -> OrderResponse:
+    """Change the allergies on a just-placed order within the allowed window."""
+    order_limiter.check(request)
+    if not order_token or not order_token.strip():
+        raise HTTPException(status_code=401, detail="X-Order-Token header is required.")
+    return update_order_allergies(
+        db=db, order_id=order_id, access_token=order_token.strip(), allergens=payload.allergens
+    )
 
 
 @router.post("/{order_id}/cancel", response_model=OrderResponse)

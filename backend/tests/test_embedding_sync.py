@@ -96,7 +96,7 @@ def test_vector_for_outdated_text_is_not_saved(monkeypatch):
 def test_staff_menu_updates_schedule_a_sync(monkeypatch):
     from fastapi.testclient import TestClient
     from app.api.v1.endpoints import staff_endpoint
-    from app.core.security import verify_staff_token
+    from app.core.security import get_staff_cafe_id
     from app.database.connection import get_db
     from app.main import app
     from app.schemas.staff_schema import MenuItemStaffResponse
@@ -108,7 +108,7 @@ def test_staff_menu_updates_schedule_a_sync(monkeypatch):
     monkeypatch.setattr(staff_endpoint.staff_service, "review_menu_item", lambda *a, **k: (response, True))
     monkeypatch.setattr(staff_endpoint.embedding_sync, "sync_item_embedding", synced.append)
     app.dependency_overrides[get_db] = lambda: MagicMock()
-    app.dependency_overrides[verify_staff_token] = lambda: "CAFE001"
+    app.dependency_overrides[get_staff_cafe_id] = lambda: "CAFE001"
     try:
         client = TestClient(app)
         assert client.patch("/api/v1/staff/menu/7/availability", json={"is_available": True}).status_code == 200

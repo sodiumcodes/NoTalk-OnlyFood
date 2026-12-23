@@ -113,6 +113,13 @@ export const getCustomerOrder = (orderId, orderToken) =>
     headers: { "X-Order-Token": orderToken },
   });
 
+export const updateOrderAllergies = (orderId, orderToken, allergens) =>
+  request(`/orders/${orderId}/allergies`, {
+    method: "PUT",
+    headers: { "X-Order-Token": orderToken },
+    body: JSON.stringify({ allergens }),
+  });
+
 export const cancelCustomerOrder = (orderId, orderToken) =>
   request(`/orders/${orderId}/cancel`, {
     method: "POST",

@@ -12,6 +12,7 @@ import {
   closeSession,
   getCustomerOrder,
   cancelCustomerOrder,
+  updateOrderAllergies,
 } from "../lib/api";
 import ChatOpening from "../components/ChatOpening";
 import ChatMessage, { TypingIndicator } from "../components/ChatMessage";
@@ -24,7 +25,7 @@ import Icon from "../components/Icon";
 import OrderStatusToasts from "../components/OrderStatusToasts";
 import AllergyIndicator from "../components/AllergyIndicator";
 import { useOrderStatusWatcher, orderStatusMessage } from "../hooks/useOrderStatusWatcher";
-import { useAllergyEditWindow } from "../hooks/useAllergyEditWindow";
+import { useOrderDeadline } from "../hooks/useOrderCountdown";
 import { capitalize } from "../lib/format";
 import { findConflicts } from "../lib/allergens";
 
@@ -422,6 +423,30 @@ export default function OrderingPage() {
     }
   };
 
+  // Allergies changed from the order slip go onto the placed order, so staff see them
+  const handleSaveOrderAllergies = async (allergens) => {
+    const { order_id, access_token } = completedOrder;
+    try {
+      const updated = await updateOrderAllergies(order_id, access_token, allergens);
+      setCompletedOrder((prev) => (prev?.order_id === order_id ? { ...prev, ...updated, access_token } : prev));
+      setOrderNotice(null);
+      setRecentOrders((prev) => {
+        const next = prev.map((o) =>
+          o.order_id === order_id ? { ...o, declared_allergens: updated.declared_allergens } : o
+        );
+        try {
+          window.localStorage.setItem(RECENT_ORDERS_KEY, JSON.stringify(next));
+        } catch (e) {}
+        return next;
+      });
+    } catch (err) {
+      if (err.status !== 409) throw err; // the picker shows it and the customer can retry
+      // Too late: close the picker, lock the button and say who to tell
+      setCompletedOrder((prev) => (prev?.order_id === order_id ? { ...prev, allergy_edit_deadline: null } : prev));
+      setOrderNotice(err.message);
+    }
+  };
+
   const handleSelectOption = (label, optionData) => {
     handleSendMessage(label, optionData);
   };
@@ -469,9 +494,8 @@ export default function OrderingPage() {
 
   const cartCount = cart.lines?.reduce((sum, item) => sum + item.quantity, 0) || 0;
   const hasFilters = Boolean(appliedPreferences.dietary);
-  // "Add allergies" / "Edit" is offered for the first 30 seconds of a visit; checkout still asks.
-  const allergyEditSecondsLeft = useAllergyEditWindow(activeCafe && !isClosed ? sessionId : null);
-  const canEditAllergies = allergyEditSecondsLeft > 0;
+  // Before ordering allergies can be edited any time; on a placed order only for a short window
+  const orderAllergySecondsLeft = useOrderDeadline(completedOrder, "allergy_edit_deadline");
   const openAllergyEdit = () => {
     setAllergyMode("edit");
     setAllergyOpen(true);
@@ -568,6 +592,8 @@ export default function OrderingPage() {
               onReset={handleStartNewOrder}
               onCancelOrder={handleCancelOrder}
               isCancelling={isCancelling}
+              onEditAllergies={orderAllergySecondsLeft > 0 ? openAllergyEdit : null}
+              allergySecondsLeft={orderAllergySecondsLeft}
             />
           </main>
         ) : (
@@ -639,8 +665,7 @@ export default function OrderingPage() {
                 {activeCafe && sessionId && !isClosed && (
                   <AllergyIndicator
                     allergens={appliedPreferences.allergens}
-                    onEdit={canEditAllergies ? openAllergyEdit : null}
-                    secondsLeft={allergyEditSecondsLeft}
+                    onEdit={openAllergyEdit}
                     disabled={sending}
                     compact
                     className="lg:hidden"
@@ -699,20 +724,25 @@ export default function OrderingPage() {
               setAllergyOpen(true);
             }}
             allergens={appliedPreferences.allergens}
-            onEditAllergies={!isClosed && sessionId && canEditAllergies ? openAllergyEdit : null}
-            allergyEditSecondsLeft={allergyEditSecondsLeft}
+            onEditAllergies={!isClosed && sessionId ? openAllergyEdit : null}
             disabled={sending || isClosed}
           />
       </div>
 
       <AllergyCheck
         sessionId={sessionId}
-        lines={cart.lines || []}
-        savedAllergens={appliedPreferences.allergens}
+        lines={completedOrder ? [] : cart.lines || []}
+        savedAllergens={completedOrder ? completedOrder.declared_allergens || [] : appliedPreferences.allergens}
         isOpen={allergyOpen}
         mode={allergyMode}
+        onSave={completedOrder ? handleSaveOrderAllergies : null}
+        secondsLeft={orderAllergySecondsLeft}
         onClose={closeAllergyCheck}
         onContinue={(saved) => {
+          if (completedOrder) {
+            setAllergyOpen(false);
+            return;
+          }
           setAppliedPreferences(toAppliedPreferences(saved));
           setAllergyOpen(false);
           if (allergyMode === "checkout") setCheckoutOpen(true);

@@ -17,6 +17,10 @@ class OrderCancelError(OrderError):
     """The order can no longer be cancelled."""
 
 
+class OrderAllergyEditError(OrderError):
+    """The allergies on the order can no longer be changed."""
+
+
 class EmptyCartError(OrderError):
     """Checkout was attempted with an empty cart."""
 

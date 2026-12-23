@@ -22,7 +22,6 @@ export default function CartPanel({
   completedOrder = null,
   allergens = [],
   onEditAllergies = null,
-  allergyEditSecondsLeft = null,
 }) {
   // After checkout the panel shows the placed order (read-only) with its cancel window
   const isOrderPlaced = Boolean(completedOrder);
@@ -145,7 +144,6 @@ export default function CartPanel({
             <AllergyIndicator
               allergens={allergens}
               onEdit={onEditAllergies}
-              secondsLeft={allergyEditSecondsLeft}
               disabled={disabled}
               compact
             />

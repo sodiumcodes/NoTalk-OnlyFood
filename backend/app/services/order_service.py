@@ -7,12 +7,14 @@ from sqlalchemy import func, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.core.config import settings
+from app.core.dietary import canonical_allergens
 from app.database.models import Cafe, Cart, ChatSession, MenuItem, Order, OrderIdempotency, OrderItem
 from app.errors.cart_error import StaleCartError
 from app.errors.order_error import (
     EmptyCartError,
     IdempotencyConflictError,
     ItemUnavailableError,
+    OrderAllergyEditError,
     OrderCancelError,
     OrderForbiddenError,
     OrderNotFoundError,
@@ -49,6 +51,10 @@ def _format_order(order: Order, server_time: datetime | None = None) -> OrderRes
         created_at + timedelta(seconds=settings.ORDER_CANCEL_WINDOW_SECONDS) if created_at else None
     )
 
+    allergy_edit_deadline = (
+        created_at + timedelta(seconds=settings.ORDER_ALLERGY_EDIT_WINDOW_SECONDS) if created_at else None
+    )
+
     return OrderResponse(
         order_id=order.id, 
         status=order.status, 
@@ -62,6 +68,7 @@ def _format_order(order: Order, server_time: datetime | None = None) -> OrderRes
         created_at=created_at,
         cancelled_at=order.cancelled_at,
         cancel_deadline=cancel_deadline,
+        allergy_edit_deadline=allergy_edit_deadline,
         server_time=server_time or datetime.now(timezone.utc),
         declared_allergens=list(order.declared_allergens or []),
     )
@@ -270,6 +277,39 @@ def get_order_for_customer(db: Session, order_id: int, access_token: str) -> Ord
     """Retrieve a single order for the customer using its per-order access token."""
     order = _verify_order_access(db.get(Order, order_id), order_id, access_token)
     return _format_order(order, server_time=_get_db_now(db))
+
+
+# A save sent in the last second still counts after the network delay.
+ALLERGY_EDIT_GRACE_SECONDS = 2
+
+
+def update_order_allergies(db: Session, order_id: int, access_token: str, allergens: list[str]) -> OrderResponse:
+    """Replace the allergies on a just-placed order, so staff see the change.
+
+    Allowed within ORDER_ALLERGY_EDIT_WINDOW_SECONDS of placement while still 'placed'.
+    """
+    order = db.scalar(select(Order).where(Order.id == order_id).with_for_update())
+    order = _verify_order_access(order, order_id, access_token)
+    db_now = _get_db_now(db)
+
+    window = timedelta(seconds=settings.ORDER_ALLERGY_EDIT_WINDOW_SECONDS + ALLERGY_EDIT_GRACE_SECONDS)
+    if order.status != "placed" or (db_now - order.created_at) > window:
+        raise OrderAllergyEditError(
+            "The kitchen already has your order. Please tell our staff about any allergy changes."
+        )
+
+    order.declared_allergens = sorted(canonical_allergens(allergens) - {"none"})
+    # Keep the visit's saved answer in line with the order.
+    chat_session = db.get(ChatSession, order.session_id) if order.session_id else None
+    if chat_session is not None:
+        chat_session.preferences = {
+            **session_service.load_preferences(chat_session),
+            "allergens": order.declared_allergens,
+            "allergens_asked": True,
+        }
+    db.commit()
+    db.refresh(order)
+    return _format_order(order, server_time=db_now)
 
 
 def cancel_order(db: Session, order_id: int, access_token: str) -> OrderResponse:

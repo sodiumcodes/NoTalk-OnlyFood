@@ -13,7 +13,7 @@ A chat-first ordering assistant for multiple cafes. A customer picks the cafe th
 - **Natural-language search.** "Something spicy and vegetarian under 250" runs semantic search over the menu, filtered by structured data (cafe, availability, diet, declared allergens, price).
 - **Cart** with quantity steppers and per-dish special requests, edited directly without an LLM round trip and protected by optimistic version checks.
 - **Allergy check at checkout.** "Review & Order" shows each dish's listed allergens next to a list of allergens to avoid; dishes that clash are highlighted.
-- **Your allergies, always visible.** The allergies a customer declares (at checkout or in chat) show as "Your allergies: …" above the chat box on phones and in the cart panel on desktop, with an Edit button. They are copied onto the order, shown on the confirmation screen and in My Orders, and passed to the kitchen.
+- **Your allergies, always visible.** The allergies a customer declares (at checkout or in chat) show as "Your allergies: …" above the chat box on phones and in the cart panel on desktop, with an Edit button. They are copied onto the order, shown on the confirmation screen and in My Orders, and passed to the kitchen. For 30 seconds after ordering they can still be changed from the confirmation screen, with a countdown next to the button.
 - **Order updates.** When staff move an order to preparing, ready or completed, the customer gets an in-app notification ("Order #12 is ready! Kindly collect it from the counter.", or that staff will bring it to their table for dine-in), the order screen and My Orders update, and the cancel option disappears once the kitchen has started.
 - **Dine-in or takeaway** order form, idempotent order placement, a short window to cancel an order, and "My Orders" to look back at orders from this device.
 - **Cold-start friendly.** The free Render backend sleeps when idle. The page retries quietly for up to 90 seconds, shows a progress bar and a "waking up" note after 5 seconds, and offers a "Retry connection" button only if the server is still down.
@@ -81,17 +81,18 @@ Backend: copy `backend/.env.example` to `backend/.env`. The important ones:
 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:53257/cafe_chatbot
 TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:53257/cafe_chatbot_test  # name must end in _test
 
-GROQ_API_KEY=
+GROQ_API_KEY=                        # one key, or several separated by commas
 LLM_MODELS_CONFIG=app/config/llm_models.yaml
 
 EMBEDDING_PROVIDER=openrouter
-OPENROUTER_API_KEY=
+OPENROUTER_API_KEY=                  # one key, or several separated by commas
 EMBEDDING_MODEL=
 EMBEDDING_DIM=2048                   # must match the model and the pgvector column
 
 JWT_SECRET_KEY=                      # >= 32 characters; staff login stays off until set
 CORS_ORIGINS=["http://localhost:3000"]
 ORDER_CANCEL_WINDOW_SECONDS=120
+ORDER_ALLERGY_EDIT_WINDOW_SECONDS=30
 SPECIALS_COUNT=4
 CAFE_TIMEZONE=Asia/Kolkata
 ```

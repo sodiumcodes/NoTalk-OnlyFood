@@ -1,11 +1,12 @@
 """Staff service handling order tracking, menu availability, and inferred data review."""
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
-from app.core.security import create_staff_token, verify_password
+from app.core.config import settings
+from app.core.security import create_staff_token, is_jwt_secret_valid, verify_password
 from app.database.models import MenuItem, Order, OrderItem, StaffUser
 from app.errors.menu_error import MenuItemNotFoundError
 from app.errors.order_error import OrderNotFoundError
-from app.errors.staff_error import InvalidStatusTransitionError, StaffAuthError
+from app.errors.staff_error import InvalidStatusTransitionError, StaffAuthError, StaffLoginDisabledError
 from app.schemas.order_schema import OrderResponse
 from app.schemas.staff_schema import MenuItemStaffResponse, StaffLoginResponse
 from app.services.menu_service import calculate_content_hash
@@ -30,6 +31,7 @@ def _format_order(order: Order) -> OrderResponse:
     # The customer's order token is theirs alone; staff never need it.
     res.access_token = None
     res.cancel_deadline = None
+    res.allergy_edit_deadline = None
     # Staff get only what they need to hand over a takeaway: first name and the phone's last 4 digits.
     res.customer_name = _first_name(order.customer_name)
     res.contact = _mask_phone(order.contact)
@@ -53,6 +55,9 @@ VALID_TRANSITIONS = {
 
 def authenticate_staff(db: Session, username: str, password: str) -> StaffLoginResponse:
     """Authenticate a staff user and issue a cafe-scoped JWT."""
+    # Without a signing secret no token can be issued: say so (503) rather than fail with a 500.
+    if not is_jwt_secret_valid(settings.JWT_SECRET_KEY):
+        raise StaffLoginDisabledError("Staff login is disabled: JWT_SECRET_KEY is not set on this server.")
     user = db.scalar(select(StaffUser).where(StaffUser.username == username.strip()))
     if not user or not verify_password(password, user.password_hash):
         raise StaffAuthError("Invalid username or password.")

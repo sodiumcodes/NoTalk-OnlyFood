@@ -258,3 +258,13 @@ def test_seed_usernames_come_from_cafe_names():
     assert staff_username("The Tandoor Table") == "tandoortable.staff"
     pw = generate_password()
     assert len(pw) >= 14 and any(c.isdigit() for c in pw) and pw != generate_password()
+
+
+def test_login_without_jwt_secret_is_503_not_500(monkeypatch):
+    from app.errors.staff_error import StaffLoginDisabledError
+
+    monkeypatch.setattr(staff_service.settings, "JWT_SECRET_KEY", "")
+    db = MagicMock()
+    with pytest.raises(StaffLoginDisabledError):
+        staff_service.authenticate_staff(db, "filterflame.staff", "whatever")
+    db.scalar.assert_not_called()

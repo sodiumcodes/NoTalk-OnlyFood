@@ -3,13 +3,15 @@
 import { useEffect, useMemo, useState } from "react";
 import Dialog from "./Dialog";
 import Icon from "./Icon";
+import { Countdown } from "./AllergyIndicator";
 import { saveAllergies } from "../lib/api";
 import { ALLERGY_OPTIONS, allergenKey, findConflicts, toggleAllergen, withExtraOptions } from "../lib/allergens";
 
 // First step of checkout: the dishes with their listed allergens, and what the customer avoids.
 // It is the one place allergies are asked, so the chat does not repeat the question.
-// mode="edit" reuses it to change the saved allergies at any time (from "Your allergies").
-export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen, onClose, onContinue, mode = "checkout" }) {
+// mode="edit" reuses it to change the saved allergies from "Your allergies". For a placed order, onSave
+// saves to the order instead of the visit, and secondsLeft shows how long that is still possible.
+export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen, onClose, onContinue, mode = "checkout", onSave = null, secondsLeft = null }) {
   const editing = mode === "edit";
   const [chosen, setChosen] = useState([]);
   const [saving, setSaving] = useState(false);
@@ -39,7 +41,7 @@ export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen,
     setSaving(true);
     setError("");
     try {
-      onContinue(await saveAllergies(sessionId, avoided));
+      onContinue(await (onSave ? onSave(avoided) : saveAllergies(sessionId, avoided)));
     } catch (err) {
       setError(err.message || "Could not save your allergies. Please try again.");
     } finally {
@@ -56,10 +58,13 @@ export default function AllergyCheck({ sessionId, lines, savedAllergens, isOpen,
               {editing ? "Your allergies" : "Any allergies?"}
             </h2>
             <p className="font-body text-body-sm text-taupe-accessible">
-              {editing
+              {onSave
+                ? "Select anything you need to avoid. We'll update your order so the kitchen sees it."
+                : editing
                 ? "Select anything you need to avoid. We'll flag dishes that contain it and pass it on to the kitchen with your order."
                 : "Check what your dishes contain and select anything you need to avoid."}
             </p>
+            {onSave && <Countdown seconds={secondsLeft} />}
           </div>
           <button
             type="button"

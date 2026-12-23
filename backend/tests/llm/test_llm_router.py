@@ -2,6 +2,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 from types import SimpleNamespace
 
+from app.core.config import split_api_keys
 from app.llm import llm_router
 
 
@@ -9,6 +10,13 @@ class Reply(BaseModel):
     """Expected structure for structured LLM responses."""
 
     message: str
+
+
+@pytest.fixture(autouse=True)
+def single_api_keys(monkeypatch):
+    """Tests must not depend on how many keys backend/.env holds."""
+    monkeypatch.setattr(llm_router.settings, "GROQ_API_KEY", "test-key")
+    monkeypatch.setattr(llm_router.settings, "OPENROUTER_API_KEY", "test-key")
 
 
 # --------------------------------------------------
@@ -732,3 +740,75 @@ def test_router_reuses_model_client_across_calls(monkeypatch):
     model_router.invoke("one")
     model_router.invoke("two")
     assert created == ["model-a"]
+
+
+# --------------------------------------------------
+# API key rotation tests
+# --------------------------------------------------
+
+def _rotating_router(monkeypatch, errors, groq_keys="g1, g2"):
+    """Router over two models whose fake clients raise errors[(model, key)] when present."""
+    calls = []
+
+    class FakeLLM:
+        def __init__(self, model, key):
+            self.id = (model, key)
+
+        def invoke(self, messages, config=None, **kwargs):
+            calls.append(self.id)
+            if self.id in errors:
+                raise errors[self.id]
+            return "ok"
+
+    monkeypatch.setattr(llm_router, "ChatGroq", lambda **kw: FakeLLM(kw["model"], kw["api_key"]))
+    monkeypatch.setattr(llm_router, "ChatOpenAI", lambda **kw: FakeLLM(kw["model"], kw["api_key"]))
+    monkeypatch.setattr(llm_router, "_log_fallback", lambda *a, **kw: None)
+    monkeypatch.setattr(
+        llm_router,
+        "settings",
+        SimpleNamespace(
+            GROQ_API_KEY=groq_keys,
+            OPENROUTER_API_KEY="o1",
+            OPENROUTER_BASE_URL="https://openrouter.ai/api/v1",
+            LLM_TIMEOUT_SECONDS=15.0,
+        ),
+    )
+    router = llm_router.LLMRouter(
+        model_configs=[
+            {"provider": "groq", "model": "main", "api_key_env": "GROQ_API_KEY"},
+            {"provider": "openrouter", "model": "backup", "api_key_env": "OPENROUTER_API_KEY"},
+        ]
+    )
+    return router, calls
+
+
+@pytest.mark.parametrize("status", [401, 429])
+def test_next_key_is_used_and_remembered(monkeypatch, status):
+    router, calls = _rotating_router(monkeypatch, {("main", "g1"): _StatusError("key problem", status)})
+    assert router.invoke("one") == "ok"
+    assert router.invoke("two") == "ok"
+    assert calls == [("main", "g1"), ("main", "g2"), ("main", "g2")]
+
+
+@pytest.mark.parametrize("last_status", [401, 429])
+def test_next_model_is_used_when_every_key_fails(monkeypatch, last_status):
+    router, calls = _rotating_router(
+        monkeypatch,
+        {
+            ("main", "g1"): _StatusError("too many requests", 429),
+            ("main", "g2"): _StatusError("key problem", last_status),
+        },
+    )
+    assert router.invoke("hi") == "ok"
+    assert calls == [("main", "g1"), ("main", "g2"), ("backup", "o1")]
+
+
+def test_timeout_skips_the_other_keys_of_that_model(monkeypatch):
+    router, calls = _rotating_router(monkeypatch, {("main", "g1"): TimeoutError("timed out")})
+    assert router.invoke("hi") == "ok"
+    assert calls == [("main", "g1"), ("backup", "o1")]
+
+
+def test_split_api_keys_ignores_blanks_and_repeats():
+    assert split_api_keys(" a, b ,,a,") == ["a", "b"]
+    assert split_api_keys(None) == []
