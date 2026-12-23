@@ -7,7 +7,7 @@ Responsibilities:
 - Initialize LLM providers.
 - Support structured and normal LLM outputs.
 - Detect rate limits and token limit errors.
-- Automatically switch to fallback models.
+- Automatically switch to the next API key, then to fallback models.
 """
 
 import logging
@@ -18,7 +18,7 @@ import yaml
 from pydantic import BaseModel
 from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
-from app.core.config import BASE_DIR, settings
+from app.core.config import BASE_DIR, settings, split_api_keys
 
 logger = logging.getLogger(__name__)
 
@@ -99,23 +99,27 @@ def load_model_configs() -> list[dict[str, str]]:
 # --------------------------------------------------
 
 def create_llm(
-    model_config: dict[str, str],
+    model_config: dict[str, Any],
     temperature: float = 0.0,
 ):
     """
     Initialize an LLM using the configured provider and model.
+
+    "api_key_index" picks one key when the variable holds several.
     """
 
     provider = model_config["provider"]
     model_name = model_config["model"].strip()
     api_key_name = model_config["api_key_env"]
 
-    api_key = getattr(settings, api_key_name, None)
+    api_keys = split_api_keys(getattr(settings, api_key_name, None))
 
-    if not api_key:
+    if not api_keys:
         raise ValueError(
             f"{api_key_name} is not configured."
         )
+
+    api_key = api_keys[model_config.get("api_key_index", 0)]
 
     timeout_seconds = settings.LLM_TIMEOUT_SECONDS
 
@@ -205,6 +209,15 @@ def is_retryable_llm_error(exception: Exception) -> bool:
     return any(kw in message for kw in transient_keywords)
 
 
+def is_api_key_error(exception: Exception) -> bool:
+    """Return True when another API key could work: this one is limited, out of credit or rejected."""
+    status_code = getattr(exception, "status_code", None)
+    if isinstance(status_code, int):
+        return status_code in (401, 402, 403, 429)
+    message = str(exception).lower()
+    return any(kw in message for kw in ("429", "rate limit", "ratelimit", "quota"))
+
+
 # --------------------------------------------------
 # LLM execution router
 # --------------------------------------------------
@@ -229,7 +242,7 @@ def _log_fallback(from_model: str, to_model: str | None, reason: str) -> None:
 
 class LLMRouter:
     """
-    Handles LLM execution with automatic model fallback.
+    Handles LLM execution with automatic API key and model fallback.
 
     Supports:
     - Normal text generation.
@@ -258,16 +271,46 @@ class LLMRouter:
             structured_output_kwargs or {}
         )
 
-        # Clients are built once per model and reused across calls.
-        self._clients: dict[int, Any] = {}
+        # Clients are built once per model and API key and reused across calls.
+        self._clients: dict[tuple[int, int], Any] = {}
+        # The key that last worked for each model; the next call starts there.
+        self._current_key: dict[int, int] = {}
 
-    def _client(self, index: int, model_config: dict[str, str]) -> Any:
-        if index not in self._clients:
-            llm = create_llm(model_config=model_config, temperature=self.temperature)
+    def _client(self, index: int, model_config: dict[str, str], key_index: int) -> Any:
+        if (index, key_index) not in self._clients:
+            llm = create_llm(
+                model_config={**model_config, "api_key_index": key_index},
+                temperature=self.temperature,
+            )
             if self.structured_schema is not None:
                 llm = llm.with_structured_output(self.structured_schema, **self.structured_output_kwargs)
-            self._clients[index] = llm
-        return self._clients[index]
+            self._clients[index, key_index] = llm
+        return self._clients[index, key_index]
+
+    def _call_model(self, index: int, model_config: dict[str, str], messages: Any, config: Any, **kwargs: Any) -> Any:
+        """Call one model, moving to its next API key when a key is limited or rejected."""
+        key_count = len(split_api_keys(getattr(settings, model_config["api_key_env"], None))) or 1
+        start = self._current_key.get(index, 0)
+        limit_error = None
+
+        for attempt in range(key_count):
+            key_index = (start + attempt) % key_count
+            try:
+                result = self._client(index, model_config, key_index).invoke(messages, config=config, **kwargs)
+                self._current_key[index] = key_index
+                return result
+            except Exception as exc:
+                if not is_api_key_error(exc):
+                    raise
+                if is_retryable_llm_error(exc):
+                    limit_error = exc
+                if attempt + 1 == key_count:
+                    # A limited key means the next model is worth trying, even if this last key was rejected.
+                    raise limit_error or exc
+                logger.warning(
+                    f"{model_config['api_key_env']} key {key_index + 1} of {key_count} failed for "
+                    f"{model_config['model']} ({type(exc).__name__}). Trying the next key."
+                )
 
     # ----------------------------------------------
     # Structured output
@@ -304,7 +347,7 @@ class LLMRouter:
         """
         Execute an LLM request using the configured fallback order.
 
-        If a model fails, the next available model is attempted.
+        Each model is tried with all its API keys before the next model is attempted.
         """
 
         last_error = None
@@ -320,14 +363,8 @@ class LLMRouter:
                     f"Trying LLM: {provider} / {model_name}"
                 )
 
-                llm = self._client(index, model_config)
-
                 # Execute the request.
-                result = llm.invoke(
-                    messages,
-                    config=config,
-                    **kwargs,
-                )
+                result = self._call_model(index, model_config, messages, config, **kwargs)
 
                 # Validate the structured response.
                 if self.structured_schema is not None:

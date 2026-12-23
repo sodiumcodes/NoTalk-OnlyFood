@@ -81,11 +81,11 @@ Backend: copy `backend/.env.example` to `backend/.env`. The important ones:
 DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:53257/cafe_chatbot
 TEST_DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:53257/cafe_chatbot_test  # name must end in _test
 
-GROQ_API_KEY=
+GROQ_API_KEY=                        # one key, or several separated by commas
 LLM_MODELS_CONFIG=app/config/llm_models.yaml
 
 EMBEDDING_PROVIDER=openrouter
-OPENROUTER_API_KEY=
+OPENROUTER_API_KEY=                  # one key, or several separated by commas
 EMBEDDING_MODEL=
 EMBEDDING_DIM=2048                   # must match the model and the pgvector column
 

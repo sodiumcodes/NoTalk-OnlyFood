@@ -120,7 +120,7 @@ The customer page polls `GET /api/v1/orders/{id}` (with the order's token) every
 
 ## 9. Model routing
 
-`backend/app/config/llm_models.yaml` holds an ordered list (provider, model, API key variable). One timeout, `LLM_TIMEOUT_SECONDS`, applies to every model. The router tries each in turn on a rate or token limit, timeout, connection error or 5xx, reuses one client per model, and logs every fallback to `llm_fallback_log`. It rotates across models and providers, not across multiple free accounts, which may breach provider terms. If all fail, the user sees a friendly "please try again shortly" message.
+`backend/app/config/llm_models.yaml` holds an ordered list (provider, model, API key variable). One timeout, `LLM_TIMEOUT_SECONDS`, applies to every model. The router tries each in turn on a rate or token limit, timeout, connection error or 5xx, reuses one client per model and key, and logs every fallback to `llm_fallback_log`. `GROQ_API_KEY` and `OPENROUTER_API_KEY` can each hold several keys separated by commas: when a key is limited or rejected, the same model is tried with the next key before the router moves to the next model, and later calls start from the key that last worked. Query and menu embeddings use the OpenRouter keys the same way. Both providers apply limits per account, not per key, so extra keys from one account add no capacity. If all fail, the user sees a friendly "please try again shortly" message.
 
 ## 10. Guardrails
 

@@ -11,8 +11,8 @@ Responsibilities:
 
 import math
 from typing import Sequence
-from openai import OpenAI
-from app.core.config import settings
+from openai import AuthenticationError, OpenAI, PermissionDeniedError, RateLimitError
+from app.core.config import settings, split_api_keys
 from app.errors.embedding_error import EmbeddingError
 
 class EmbeddingService:
@@ -27,7 +27,11 @@ class EmbeddingService:
                 f"{settings.EMBEDDING_PROVIDER}"
             )
 
-        if not settings.OPENROUTER_API_KEY:
+        self.api_keys = split_api_keys(settings.OPENROUTER_API_KEY)
+        # The key that last worked; the next call starts there.
+        self._current_key = 0
+
+        if not self.api_keys:
             raise ValueError("OPENROUTER_API_KEY is missing.")
 
         if settings.EMBEDDING_DIM <= 0:
@@ -43,7 +47,7 @@ class EmbeddingService:
         # OpenAI SDK configured to communicate with OpenRouter.
         # SDK automatically retries selected transient API errors.
         self.client = OpenAI(
-            api_key=settings.OPENROUTER_API_KEY,
+            api_key=self.api_keys[0],
             base_url=settings.OPENROUTER_BASE_URL,
             timeout=30.0,
             max_retries=3,
@@ -90,6 +94,25 @@ class EmbeddingService:
 
         return validated
 
+    def _create_embeddings(self, client: OpenAI, batch: list[str]):
+        """Call the API, moving to the next key when a key is limited or rejected."""
+        key_count = len(self.api_keys)
+        start = self._current_key
+
+        for attempt in range(key_count):
+            key_index = (start + attempt) % key_count
+            try:
+                response = client.with_options(api_key=self.api_keys[key_index]).embeddings.create(
+                    model=self.model,
+                    input=batch,
+                    encoding_format="float",
+                )
+                self._current_key = key_index
+                return response
+            except (RateLimitError, AuthenticationError, PermissionDeniedError):
+                if attempt + 1 == key_count:
+                    raise
+
     def embed_documents(
         self,
         texts: Sequence[str],
@@ -128,11 +151,7 @@ class EmbeddingService:
             ]
 
             try:
-                response = self.client.embeddings.create(
-                    model=self.model,
-                    input=batch,
-                    encoding_format="float",
-                )
+                response = self._create_embeddings(self.client, batch)
 
                 # Sort by API input index to guarantee ordering.
                 sorted_data = sorted(
