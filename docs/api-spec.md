@@ -191,7 +191,7 @@ Response `200`: the order with `status: "cancelled"`. Errors: `409` already bein
 Staff accounts are created with `scripts/seed_staff.py`. Every staff route only sees its own cafe's orders and menu: the account is looked up on each request, and a token whose account was removed or moved to another cafe gets `401`. Another cafe's orders and dishes answer `404`.
 
 ### `POST /api/v1/staff/login`
-`{ "username": "...", "password": "..." }` → `{ "access_token": "...", "token_type": "bearer", "cafe_id": "CAFE001", "username": "..." }`. `401` on bad credentials. Rate-limited. Disabled until `JWT_SECRET_KEY` is set.
+`{ "username": "...", "password": "..." }` → `{ "access_token": "...", "token_type": "bearer", "cafe_id": "CAFE001", "username": "..." }`. `401` on bad credentials. Rate-limited. `503` ("Staff login is disabled …") until `JWT_SECRET_KEY` is set on the server.
 
 ### `GET /api/v1/staff/orders?status=placed&limit=50&offset=0`
 List orders (newest first), with items, special requests, order type, table or contact.
