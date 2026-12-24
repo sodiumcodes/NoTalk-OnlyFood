@@ -24,6 +24,8 @@ _RELATED_WORDS = {
     "drink": "beverage coffee tea cooler lassi shake juice latte smoothie soda",
     "beverage": "drink coffee tea cooler lassi shake juice latte smoothie soda",
     "spicy": "spice chilli masala schezwan peri",
+    "hot": "soup steamed cappuccino espresso chai",
+    "warm": "soup steamed cappuccino espresso chai",
     "sweet": "dessert cake chocolate",
     "dessert": "sweet cake",
     "breakfast": "tiffin brunch",

@@ -23,6 +23,7 @@ from app.llm.nodes.user_input_node import (
     build_retrieval_node,
     build_response_generation_node,
     ask_allergens,
+    refuse,
     add_follow_ups,
 )
 from app.llm.nodes.cart_node import handle_cart
@@ -65,6 +66,7 @@ def build_graph(
 
     # Register nodes.
     graph.add_node("user_input", user_input_node)
+    graph.add_node("refuse", refuse)
     graph.add_node("ask_allergens", ask_allergens)
     graph.add_node("retrieval", retrieval_node)
     graph.add_node("dish_info", answer_from_data)
@@ -80,6 +82,7 @@ def build_graph(
         "user_input",
         route_after_user_input,
         {
+            "refuse": "refuse",
             "ask_allergens": "ask_allergens",
             "retrieve": "retrieval",
             "respond": "response",
@@ -91,6 +94,7 @@ def build_graph(
     # Define the remaining workflow transitions.
     # Every answer passes through follow_up, which adds the allergy question and cart warnings
     # and records the final reply in the conversation history.
+    graph.add_edge("refuse", "follow_up")
     graph.add_edge("ask_allergens", "follow_up")
     graph.add_edge("dish_info", "follow_up")
     graph.add_edge("cart", "follow_up")

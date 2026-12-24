@@ -1,4 +1,5 @@
 import pytest
+from langchain_core.exceptions import OutputParserException
 from pydantic import BaseModel, ValidationError
 from types import SimpleNamespace
 
@@ -812,3 +813,39 @@ def test_timeout_skips_the_other_keys_of_that_model(monkeypatch):
 def test_split_api_keys_ignores_blanks_and_repeats():
     assert split_api_keys(" a, b ,,a,") == ["a", "b"]
     assert split_api_keys(None) == []
+
+
+@pytest.mark.parametrize(
+    "bad_answer",
+    [
+        OutputParserException("Unknown tool type: 'functions.Reply'. Available tools: Reply"),
+        RuntimeError("Error code: 400 - {'error': {'code': 'tool_use_failed'}}"),
+        None,
+        {"wrong_field": "invalid"},
+    ],
+)
+def test_badly_formed_answer_moves_to_the_next_model(monkeypatch, bad_answer):
+    class FakeLLM:
+        def __init__(self, answer):
+            self.answer = answer
+
+        def with_structured_output(self, schema, **kwargs):
+            return self
+
+        def invoke(self, messages, config=None, **kwargs):
+            if isinstance(self.answer, Exception):
+                raise self.answer
+            return self.answer
+
+    answers = {"primary": bad_answer, "fallback": {"message": "Welcome"}}
+    monkeypatch.setattr(llm_router, "create_llm", lambda model_config, temperature=0.0: FakeLLM(answers[model_config["model"]]))
+    monkeypatch.setattr(llm_router, "_log_fallback", lambda **kwargs: None)
+    router = llm_router.LLMRouter(
+        structured_schema=Reply,
+        model_configs=[
+            {"provider": "groq", "model": "primary", "api_key_env": "GROQ_API_KEY"},
+            {"provider": "openrouter", "model": "fallback", "api_key_env": "OPENROUTER_API_KEY"},
+        ],
+    )
+
+    assert router.invoke("hi").message == "Welcome"

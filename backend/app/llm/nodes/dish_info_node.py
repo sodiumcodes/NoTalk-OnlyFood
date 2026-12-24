@@ -9,6 +9,8 @@ from app.llm.state import AgentState
 
 # A short name such as "pizza" can match many dishes; keep the answer readable.
 MAX_DISHES = 4
+# "Can you make the pizza without milk?" asks about the kitchen, which the menu data can't answer.
+_CHANGE_REQUEST = re.compile(r"\b(?:without|leave out|skip|hold|remove|replace|swap)\b", re.IGNORECASE)
 
 
 def _word_pattern(phrase: str) -> str:
@@ -115,9 +117,14 @@ def _dish_answer(state: AgentState) -> str:
             parts.append(_detail_answer(dish, concerns))
         elif state.get("asks_allergens"):
             parts.append(_allergen_answer(dish, concerns))
-    if details and not one_dish:
+    # With the allergens listed there is something to go on; otherwise ask which dish is meant.
+    if details and not one_dish and not state.get("asks_allergens"):
         names = format_either([d["name"] for d in available[:MAX_DISHES]])
         parts.append(f"Which one would you like to hear about: {names}?")
+    if _CHANGE_REQUEST.search(state.get("user_query", "")) and any(
+        has_allergen_conflict(d.get("allergens") or [], "", concerns) for d in available[:MAX_DISHES]
+    ):
+        parts.append("I can't say whether the kitchen can leave that out, so please ask our staff before ordering.")
     if len(available) > MAX_DISHES:
         parts.append("There are more matches, so tell me which one you mean.")
     # Unavailable dishes are not shown when there is something else to answer.

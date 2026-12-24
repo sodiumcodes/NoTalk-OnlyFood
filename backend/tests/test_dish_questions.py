@@ -144,3 +144,10 @@ def test_a_detail_question_about_nothing_on_the_menu_uses_the_normal_flow():
     bot = _Bot()
     assert bot.ask("tell me about your sushi", asks_details=True, asked_dishes=["sushi"]) == "Happy to help!"
     assert bot.retrievals == 1
+
+
+def test_asking_to_leave_an_allergen_out_is_referred_to_staff():
+    reply = _Bot().ask("can you make the brownie without egg?", asks_allergens=True, asks_details=True,
+                       asked_dishes=["brownie"], asked_allergens=["egg"])
+    assert "can't say whether the kitchen can leave that out" in reply
+    assert "Which one would you like to hear about" not in reply

@@ -104,8 +104,8 @@ CREATE TABLE chat_messages (
 
 CREATE TABLE carts (
   session_id  UUID PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
-  state       JSONB NOT NULL,      -- {"lines": [{item_id, quantity, special_request}]}
-  version     BIGINT NOT NULL DEFAULT 1, -- incremented on every successful cart mutation
+  state       JSONB NOT NULL DEFAULT '{}',  -- {"lines": [{item_id, quantity, special_request}]}
+  version     INTEGER NOT NULL DEFAULT 1, -- incremented on every successful cart mutation
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -114,7 +114,7 @@ CREATE TABLE orders (
   session_id    UUID REFERENCES sessions(id) ON DELETE SET NULL,
   cafe_id       TEXT REFERENCES cafes(cafe_id) ON DELETE SET NULL,
   cafe_name     TEXT,              -- snapshot
-  access_token  TEXT NOT NULL,     -- customer reads/cancels the order with it (X-Order-Token)
+  access_token  TEXT NOT NULL DEFAULT '',  -- customer reads, cancels or edits allergies with it (X-Order-Token)
   order_type    TEXT NOT NULL CHECK (order_type IN ('dine_in','takeaway')),
   table_number  TEXT,              -- required for dine_in
   contact       TEXT,              -- phone number, required for takeaway (staff see only the last 4 digits)
@@ -147,20 +147,23 @@ CREATE TABLE order_items (
   order_id         INT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
   menu_item_id     INT REFERENCES menu_items(id) ON DELETE SET NULL,
   item_name        TEXT NOT NULL,          -- snapshot
-  unit_price       NUMERIC(10,2) NOT NULL, -- snapshot
+  unit_price       NUMERIC(10,2) NOT NULL CHECK (unit_price >= 0), -- snapshot
   quantity         INT NOT NULL CHECK (quantity > 0),
   special_request  TEXT,                   -- flagged for staff, not guaranteed
-  line_total       NUMERIC(10,2) NOT NULL
+  line_total       NUMERIC(10,2) NOT NULL CHECK (line_total >= 0),
+  CHECK (line_total = unit_price * quantity)
 );
 
 CREATE TABLE llm_fallback_log (
   id          BIGSERIAL PRIMARY KEY,
   from_model  TEXT NOT NULL,
   to_model    TEXT,
-  reason      TEXT NOT NULL,     -- 429 | timeout | 5xx
+  reason      TEXT NOT NULL,     -- error class name, e.g. RateLimitError
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ```
+
+Other indexes: `sessions (cafe_id)`, `chat_messages (session_id, created_at)`, and on `orders`: `(status, created_at)`, `(session_id, created_at)`, `(cafe_id, created_at)` and a partial index on `(cafe_id, table_number)` for open dine-in orders, used by the table lock.
 
 ## 4. Notes
 
@@ -169,7 +172,10 @@ CREATE TABLE llm_fallback_log (
 - **Totals:** `line_total = unit_price * quantity` and `total_amount = sum(line_total)`, computed in Python from DB prices.
 - **Cart concurrency:** every successful cart mutation increments `carts.version`. The API requires `expected_version`; in a transaction the cart row is locked (`FOR UPDATE`) and the version compared. A mismatch means the client is stale and receives `409` with the latest cart. The cart row is created on first use with `INSERT ... ON CONFLICT DO NOTHING`.
 - **Order idempotency:** the unique `(session_id, idempotency_key)` constraint prevents duplicate successful orders. A hash of the normalized request is stored; same key + same request rebuilds the response from the stored order, while same key + different request returns `409`. The order, order items, idempotency record, emptied cart and `completed` session status are written in one transaction.
-- **Retention:** `RETENTION_DAYS` (default 30). `scripts/cleanup_retention.py` deletes older `chat_messages` and `llm_fallback_log` rows, deletes older sessions that never placed an order (with their carts), clears `orders.contact`, `orders.customer_name` and `orders.declared_allergens`, and clears `sessions.preferences` (allergy and diet answers) once a session has been idle for the period. Order and order-item records are kept. Run it on a schedule; document any exception before launch.
+- **Table lock:** no extra table. A dine-in order is refused while another customer's open order from the last `TABLE_HOLD_HOURS` (default 2) has the same cafe and table; `session_id` or `device_id` identifies the same customer.
+- **Retention:** `RETENTION_DAYS` (default 30). `scripts/cleanup_retention.py` deletes older `chat_messages` and `llm_fallback_log` rows, deletes older carts and older sessions that never placed an order, clears `orders.contact`, `orders.customer_name` and `orders.declared_allergens`, and clears `sessions.preferences` (allergy and diet answers) once a session has been idle for the period. Order and order-item records are kept. Run it on a schedule; document any exception before launch.
+- **Known issue, retention of takeaway orders:** clearing `orders.contact` breaks the check that a takeaway order has a contact, so the cleanup fails and rolls back completely once a takeaway order is older than the period. The check has to allow a cleared contact before the job can be relied on.
 - **Embedding dimension:** `EMBEDDING_DIM` is 2048. Changing embedding models requires altering the vector column and index and re-embedding everything.
 - **Embedded text:** `Name: … / Category: … / Description: … / Allergens: …`, built by `menu_service.build_embedding_text`; blank optional values are written as "Not specified".
-- **HNSW:** the index is an implementation choice, not a requirement. Queries set `hnsw.iterative_scan = strict_order` so the cafe, availability, diet and allergen filters never shrink the result below `RETRIEVAL_TOP_K`. Benchmark against exact vector search on a representative menu before launch; for a few hundred items, exact search may be adequate.
+- **HNSW:** the index is an implementation choice, not a requirement. Queries set `hnsw.iterative_scan = strict_order` so the cafe, availability, diet and allergen filters never shrink the result below `RETRIEVAL_TOP_K`. This needs pgvector 0.8 or newer. Benchmark against exact vector search on a representative menu before launch; for a few hundred items, exact search may be adequate.
+- **No embeddings available:** if a query can't be embedded, search falls back to matching words over the same filtered rows (`architecture.md` §4), so `menu_embeddings` is not needed to answer.

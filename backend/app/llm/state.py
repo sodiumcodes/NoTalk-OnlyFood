@@ -10,6 +10,7 @@ Intent = Literal[
     "general_question",
     "preference_only",
     "cart_action",
+    "off_topic",
     "unclear",
 ]
 
@@ -34,6 +35,7 @@ class AgentState(TypedDict, total=False):
     cart_lines: list[dict]  # name + allergens of current cart lines, for the allergy follow-up
 
     intent: Intent
+    manipulation: bool  # the message tries to change how the bot works (per turn)
 
     # Preferences are optional. Defaults: no diet preference, no allergens, nothing asked yet.
     dietary_preference: DietaryPreference
