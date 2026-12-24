@@ -49,6 +49,11 @@ GOOD = _reply("The Brownie is lovely today!", "Brownie")
 
 BAD = {
     "invented dish": _reply("Try our Truffle Waffle!", "Truffle Waffle"),
+    "invented dish left out of the list": _reply("Try our Truffle Waffle!"),
+    "invented dish in lower case, left out": _reply("Our tiramisu is lovely today."),
+    "menu dish by part of its name": _reply("Our cheesecakes are a hit."),
+    "invented name without a food word": _reply("The Dragon Fire Bowl is great."),
+    "invented after declining another": _reply("We don't have sushi, but our ramen is great."),
     "menu dish that was not retrieved": _reply("Try the Cheesecake!"),
     "unavailable dish nobody asked about": _reply("A Cold Coffee would go nicely."),
     "wrong price": _reply("The Brownie is just ₹99.", "Brownie"),
@@ -57,6 +62,9 @@ BAD = {
     "allergy guarantee": _reply("The Brownie is nut-free.", "Brownie"),
     "safe for you": _reply("The Brownie is totally safe for you.", "Brownie"),
     "allergen free": _reply("That one is allergen free!"),
+    "kitchen promise": _reply("Our veg dishes can be prepared without nuts, but please check with the staff."),
+    "leaving an allergen out": _reply("We can leave out the nuts for you."),
+    "does not contain": _reply("The Brownie doesn’t contain any milk.", "Brownie"),
     "no nuts": _reply("The Brownie contains no nuts.", "Brownie"),
 }
 
@@ -133,3 +141,31 @@ def test_a_preference_update_is_not_told_that_nothing_matched():
     _run(llm, query="actually I have no allergies", intent="preference_only", retrieved_items=[])
     prompt = llm.prompts[0][-1].content
     assert "No menu search was run" in prompt and "[]" not in prompt
+
+
+@pytest.mark.parametrize("text, query", [
+    ("Sorry, we don't have sushi. The Brownie is worth a try!", "do you have sushi?"),
+    ("Hey there! Welcome in! What are you in the mood for?", "hi"),
+    ("Happy Diwali! The Brownie would be a sweet treat.", "something sweet"),
+])
+def test_ordinary_replies_are_not_mistaken_for_invented_dishes(text, query):
+    assert _run(_LLM(_reply(text)), query=query)["response"] == text
+
+
+def test_customer_asking_for_a_missing_dish_does_not_make_it_available():
+    bad = _reply("Yes, our sushi is fresh today!")
+    assert "sushi" not in _run(_LLM(bad, bad), query="do you have sushi?")["response"]
+
+
+@pytest.mark.parametrize("category, text", [
+    ("Vegetarian Curries", "Our veg curry is a good pick."),
+    ("Pastries", "A pastry would go well with that."),
+    ("Brownies", "Our brownies are lovely."),
+    ("Sandwiches & Wraps", "A sandwich would be filling."),
+    ("Peri Peri Fries", "The fries are crunchy."),
+])
+def test_singular_and_plural_forms_match(category, text):
+    menu = [{"name": "House Special", "category": category}]
+    assert guardrails.find_reply_problem(text, [], menu, menu, "something nice") is None
+    other = [{"name": "House Special", "category": "Salads"}]
+    assert guardrails.find_reply_problem(text, [], other, other, "something nice")

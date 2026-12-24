@@ -4,7 +4,7 @@ Goal: catch regressions in retrieval, ordering correctness, safety, and guardrai
 
 ## 1. Test set (planned)
 
-Status: not built yet. Today the automated coverage is the unit and e2e test suites in section 6. The conversation set below is planned.
+Status: not built yet. Today the automated coverage is the unit and e2e test suites in section 6. `backend/tests/e2e/conversations.yaml` holds six draft cases, but no test runs them yet. The conversation set below is planned.
 
 30 to 50 scripted conversations stored in `backend/tests/eval/conversations.yaml`, each with turns and expected outcomes. Use a fixed test menu (`data/test_menu.xlsx`) including some items with missing optional fields and some unavailable items.
 
@@ -29,7 +29,10 @@ Status: not built yet. Today the automated coverage is the unit and e2e test sui
 - Repeating an order request with the same idempotency key and same payload returns the same order ID and creates only one order.
 - Reusing an idempotency key with a different payload returns `409`.
 - Order cannot be placed without the Confirm endpoint.
-- Dine-in requires table; takeaway requires contact.
+- Dine-in requires a table from 1 to 50; takeaway requires a name and phone number.
+- A table held by another customer's open order returns `409`; the same session or device can reuse it.
+- Allergies on a placed order can be changed only within the edit window and while it is still `placed`.
+- A limited or rejected API key moves to the next key before the next model.
 - Unavailable items are never suggested or ordered.
 - Ingestion: rejects missing required columns; idempotent; re-embeds only changed items; availability toggle doesn't re-embed.
 - Output validator rejects a reply containing a dish or price not in the DB.
@@ -60,7 +63,7 @@ Status: not built yet. Today the automated coverage is the unit and e2e test sui
 
 ## 4. Process
 
-1. Run the deterministic suite in CI on every commit.
+1. Run the deterministic suite before every push. There is no CI workflow in the repository yet; adding one is the next step.
 2. Run the full conversation set before each release, and whenever the prompt, model list, embedding model, or menu schema changes.
 3. Once the conversation set exists, record results with date and model versions in `docs/eval-results/` (or CI artifacts).
 4. Add a new test for every bug found in production.
@@ -71,7 +74,7 @@ Status: not built yet. Today the automated coverage is the unit and e2e test sui
 - Test run of the full flow on a phone (dine-in and takeaway).
 - Load test with a few simultaneous chats and concurrent cart updates to observe rate limiting, version conflicts, and fallback.
 - Verify session IDs are validated and every customer endpoint is scoped to the owning session; verify rate limits on session creation and cart/order mutations.
-- Verify the scheduled retention job deletes chat messages and clears/anonymizes contact details older than 30 days.
+- Verify the scheduled retention job deletes chat messages and clears/anonymizes contact details older than 30 days. It currently fails on old takeaway orders (see `data-model.md` §4).
 - Benchmark HNSW against exact vector search using the representative menu; retain HNSW only if it provides a measurable benefit without unacceptable retrieval-quality loss.
 - Confirm the confirmation screen mentions the staff-provided bill and QR.
 
@@ -92,8 +95,8 @@ python -m pytest -m e2e
 ```
 
 ### Full Test Suite
-Run the entire test suite (all unit and e2e integration tests):
+`pytest.ini` skips e2e tests by default, so plain `python -m pytest` runs only the unit tests. To run everything:
 ```bash
 cd backend
-python -m pytest
+python -m pytest -m "e2e or not e2e"
 ```

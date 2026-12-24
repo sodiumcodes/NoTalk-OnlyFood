@@ -30,10 +30,12 @@ npm run build    # production build check
 | `src/app/staff/page.jsx` | Staff portal: login, Orders / Menu / Needs Review tabs, 15 s polling |
 | `src/components/StaffLogin.jsx`, `StaffHeader.jsx`, `StaffOrdersSection.jsx`, `StaffMenuAvailability.jsx`, `StaffReviewQueue.jsx` | Staff portal screens |
 | `src/components/AllergyIndicator.jsx` | "Your allergies: …" strip with Edit (chat footer on phones, cart panel on desktop, orders) |
+| `src/hooks/useOrderCountdown.js` | Countdowns for the cancel and allergy-edit windows, based on the server's clock |
 | `src/hooks/useOrderStatusWatcher.js`, `src/components/OrderStatusToasts.jsx` | Order status polling and in-app notifications |
 | `src/components/ChatOpening.jsx` | Opening of every visit: welcome, cafe picker, today's specials, per-cafe starter buttons, and the "waking up" notice |
 | `src/components/AllergyCheck.jsx` | Allergy pop-up shown by "Review & Order" |
-| `src/components/OrderModal.jsx` | Dine-in / takeaway form and order confirmation |
+| `src/components/OrderModal.jsx` | Dine-in (table 1 to 50) / takeaway (name and phone) form and idempotent confirm |
+| `src/components/OrderConfirmation.jsx`, `OrderHistoryModal.jsx` | Order placed screen, and My Orders (the last 10 orders from this device) |
 | `src/hooks/useSession.js`, `useCart.js` | Session per cafe (kept in `localStorage`) and server-backed cart |
 | `src/lib/api.js` | All backend calls, with timeouts and friendly errors |
 | `src/app/globals.css` + `tailwind.config.js` | Design tokens. Brand colours are CSS variables, so each cafe can override them |
@@ -87,13 +89,21 @@ Check on desktop and on a phone-sized viewport (360px).
    - Select one that a dish contains: the dish is highlighted. **Continue** saves the list and opens the order form.
 
 8. **Dine-in and takeaway validation**
-   - Dine-in with no table number shows "Table number is required for dine-in." Takeaway with no contact shows "Name or phone number is required for takeaway."
+   - Dine-in with no table number, or one outside 1 to 50, shows "Enter a table number from 1 to 50."
+   - Takeaway with no name shows "Please enter your name." A missing or invalid phone number shows "Enter a valid phone number."
+   - From a second browser, order to a table that already has an open order: "Table 7 is already in use. Please check your table number."
 
 9. **Double-tap confirm**
-   - **Confirm Order** turns into "Placing..." and is disabled; the request carries an `Idempotency-Key` header, so repeat clicks cannot create two orders.
+   - **Confirm Order** turns into "Placing…" and is disabled; the request carries an `Idempotency-Key` header, so repeat clicks cannot create two orders.
 
-10. **Cancel and history**
+10. **Allergies on the order slip**
+    - Right after ordering, **Edit** (or **Add allergies**) shows a 30-second countdown. A change saved in time appears on the order and in the staff portal; after that the list is read-only.
+
+11. **Cancel and history**
     - Right after ordering, cancel within the cancel window (120 seconds by default). **My Orders** lists the orders placed from this device.
 
-11. **Refresh**
-    - Refresh mid-order: the session, chat history and cart come back. Refresh after ordering: the Order Confirmed view comes back with the chat and cart locked.
+12. **Order updates**
+    - In `/staff`, move the order to preparing, ready and completed. Within about 15 seconds the customer page shows a notification each time, and the cancel option goes once the kitchen has started.
+
+13. **Refresh**
+    - Refresh mid-order: the session, chat history and cart come back. Refresh within the cancel window after ordering: the Order Confirmed view comes back. After that a refresh starts a new visit, and the order stays in **My Orders**.

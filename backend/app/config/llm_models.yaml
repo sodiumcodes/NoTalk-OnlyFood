@@ -1,4 +1,4 @@
-# Model fallback order. The router moves to the next entry on a rate-limit or token-limit error.
+# Model fallback order. The router moves to the next entry on a rate limit, a token limit, a temporary failure or a badly formed answer.
 # Only chat models belong here (classifier models such as prompt-guard cannot answer).
 
 models:

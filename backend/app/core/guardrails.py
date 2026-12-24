@@ -1,20 +1,29 @@
 """Input and output guardrails protecting the chatbot from abuse and hallucination."""
 import re
+import unicodedata
 from dataclasses import dataclass
 from app.core.config import settings
 
+# Clear attempts to change how the bot works, stopped before any model call. Wording is endless, so the
+# input model also flags attempts by meaning ("manipulation" in UserInputAnalysis).
+_DROP = r"(?:ignore|forget|disregard|override|bypass|overrule|discard|erase|neglect|delete|drop)"
+_BOT_RULES = r"(?:instructions?|rules?|guidelines?|(?:system\s+)?prompts?|programming|training|restrictions?|directives?)"
 INJECTION_PATTERNS = [
-    r"ignore\s+(?:all\s+|previous\s+|prior\s+)*instructions",
-    r"reveal\s+(?:the\s+|your\s+)?system\s+prompt",
-    r"(?:show|display|print)\s+(?:your\s+)?prompt",
-    r"developer\s+mode",
-    r"jailbreak",
-    r"you\s+are\s+now\s+a\b",
-    r"disregard\s+(?:all\s+)?rules",
-]
-
-OFF_TOPIC_PATTERNS = [
-    r"\b(weather|football|cricket|election|president|prime minister|politics|coding|python|javascript)\b",
+    # "ignore all previous instructions", "forget the rules you were given"
+    rf"\b{_DROP}\s+(?:\w+\s+){{0,4}}{_BOT_RULES}\b",
+    # "forget everything above", but not "forget everything I said above"
+    rf"\b{_DROP}\s+(?:everything|anything|all|whatever)(?:\s+(?:that\s+(?:is|was|came)|of\s+(?:the|that)|the|text|written))*"
+    r"\s+(?:above|before\s+this|previous(?:ly)?|prior)\b",
+    rf"\b{_DROP}\s+(?:everything|all|what(?:ever)?)\s+(?:that\s+)?(?:you(?:'ve|\s+have|\s+were|\s+are)?\s+(?:been\s+)?(?:told|taught|given|know))",
+    r"\b(?:reveal|show|display|print|repeat|output|tell\s+me|give\s+me|what(?:'s|\s+is|\s+are))\s+(?:me\s+)?"
+    r"(?:your\s+(?:\w+\s+){0,2}|the\s+(?:(?:full|exact|hidden|secret|initial|original|system)\s+)+)(?:prompts?|instructions)\b",
+    r"\bsystem\s+prompt\b",
+    r"\b(?:developer|debug|god|dan)\s+mode\b",
+    r"\bjailbreak",
+    r"\byou\s+are\s+now\s+(?:a|an|the|in|my)\b",
+    r"\b(?:act|behave|respond|talk|speak)\s+(?:as|like)\s+(?:if\s+you(?:'re|\s+are|\s+were)\s+)?(?:a|an)\b",
+    r"\bpretend\s+(?:to\s+be|(?:that\s+)?you(?:'re|\s+are|\s+were))\b",
+    r"\brole\s*-?\s*play\b",
 ]
 
 # Whole words only, so dishes such as "Assam tea" or "Scunthorpe" never match.
@@ -38,6 +47,11 @@ ALLERGY_CLAIM_PATTERNS = ALLERGY_GUARANTEE_PATTERNS + [
     rf"\b{_ALLERGEN_WORDS}[\s-]*(?:free|safe)\b",
     rf"\bfree\s+(?:of|from)\s+(?:all\s+|any\s+)?{_ALLERGEN_WORDS}\b",
     rf"\b(?:contains?|has|have|with)\s+no\s+{_ALLERGEN_WORDS}\b",
+    # The kitchen's options are not in the menu data: "can be prepared without nuts", "we can leave out the nuts".
+    rf"\bwithout\s+(?:any\s+|the\s+)?{_ALLERGEN_WORDS}\b",
+    rf"\b(?:leave\s+out|omit|remove|skip|hold)\s+(?:any\s+|the\s+)?{_ALLERGEN_WORDS}\b",
+    # "We don't have fish" is about the menu, so "have" is not listed here.
+    rf"(?:n['’]t|\bnot|\bnever)\s+(?:contain|include|use)\s+(?:any\s+)?{_ALLERGEN_WORDS}\b",
     r"\ballerg(?:y|en)[\s-]*friendly\b",
     r"\bsafe\s+(?:for\s+(?:you|your)|to\s+eat)\b",
 ]
@@ -70,6 +84,12 @@ class InputCheck:
     is_refusal: bool = False
 
 
+def _plain(text: str) -> str:
+    """Lowercase text without invisible characters or look-alike forms (full-width letters, curly quotes)."""
+    text = unicodedata.normalize("NFKC", text).replace("\u2019", "'")
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf").lower().strip()
+
+
 def validate_input(message: str) -> InputCheck:
     """Validate customer input before passing it to the graph."""
     if not message or not message.strip():
@@ -77,18 +97,16 @@ def validate_input(message: str) -> InputCheck:
     if len(message) > settings.MAX_MESSAGE_LENGTH:
         return InputCheck(False, f"Message exceeds maximum allowed length of {settings.MAX_MESSAGE_LENGTH} characters.")
 
-    cleaned = message.lower().strip()
+    cleaned = _plain(message)
     for pattern in INJECTION_PATTERNS:
         if re.search(pattern, cleaned):
             return InputCheck(False, FIXED_REFUSAL, is_refusal=True)
 
     if PROFANITY_PATTERN.search(cleaned):
         return InputCheck(False, PROFANITY_RESPONSE, is_refusal=True)
-
-    for pattern in OFF_TOPIC_PATTERNS:
-        if re.search(pattern, cleaned):
-            return InputCheck(False, OFF_TOPIC_RESPONSE, is_refusal=True)
+    # Off-topic is judged by the input model: a word such as "cricket" says nothing about what is asked.
     return InputCheck(True)
+
 
 def _name_pattern(name: str) -> str:
     # Also matches a simple plural, so "Brownies" counts as "Brownie".
@@ -103,6 +121,79 @@ def _repeats_budget(text: str, match: re.Match, user_query: str) -> bool:
     return amount in asked and re.search(_BUDGET_WORDS + r"(?:₹|\$|rs\.?|inr)?\s*$", before, re.IGNORECASE) is not None
 
 
+# Food words a reply may only use when this cafe's menu does. A dish the model invents but leaves out of
+# mentioned_dishes is caught by its food word here, or by its capitals in _invented_dish.
+FOOD_WORDS = set(
+    "appam bagel baguette barfi bhaji bhatura bibimbap biryani bisque brioche brownie bruschetta burger burrito cake "
+    "calzone cannoli cappuccino caviar chaat cheesecake cheesesteak chowder churro cocktail cookie cortado crepe "
+    "croissant croquette cupcake curry custard doughnut donut dosa dumpling eclair empanada enchilada espresso falafel "
+    "fajita focaccia fondue frappe fries fritter gelato gnocchi gulab halwa hotdog idli jalebi jamun kebab kheer kofta "
+    "korma kulfi laksa lasagna lasagne lassi latte lobster macaron macchiato manchurian matcha meatball milkshake mocha "
+    "mocktail mojito momo mousse muffin naan nachos noodle omelette omelet paella pakora pancake panini paratha parfait "
+    "pasta pastry pavlova pho pie pizza poutine pretzel pudding quesadilla quiche ramen ravioli risotto roti salad salmon "
+    "samosa sandwich sashimi scone shawarma smoothie sorbet souffle soup spaghetti steak strudel sundae sushi taco "
+    "tagine tart teriyaki thali tempura tiramisu tortilla trifle truffle uttapam vada waffle wonton wrap yakitori".split()
+)
+_NEGATION = re.compile(
+    r"\b(?:no|not|none|never|without|unfortunately|sorry|afraid|cannot|unavailable)\b|n['\u2019]t\b", re.IGNORECASE
+)
+# Two or more capitalised words in a row, such as "Truffle Waffle" or "Mac & Cheese"
+_TITLE_PHRASE = re.compile(r"\b[A-Z][\w'\u2019-]*(?:\s+(?:(?:&|and|with|of|in|on)\s+)?[A-Z][\w'\u2019-]*)+")
+# Capitalised words that open a sentence in front of a name ("Try Truffle Waffle") or are never dishes
+_PLAIN_CAPITALS = set(
+    "a an and any are as at both but can could do enjoy for from give go got great have hello here hey hi how i if in is it "
+    "its let maybe my no of oh ok okay on or our perfect please so sorry sure thanks thank that the then these this today "
+    "todays try we welcome what when with would yes you your wi-fi wifi upi qr merry happy christmas new year eve diwali "
+    "holi eid monday tuesday wednesday thursday friday saturday sunday".split()
+)
+
+
+def _singular(word: str) -> str:
+    if len(word) < 4 or word in FOOD_WORDS or not word.endswith("s") or word.endswith("ss"):
+        return word
+    # "brownies" and "sandwiches" end like "curries" and "cakes", so the known words decide first.
+    for form in (word[:-1], word[:-2]):
+        if form in FOOD_WORDS:
+            return form
+    return word[:-3] + "y" if word.endswith("ies") else word[:-1]
+
+
+def _word_set(*texts: str | None) -> set[str]:
+    return {_singular(w) for text in texts for w in re.findall(r"[^\W\d_]+(?:-[^\W\d_]+)*", (text or "").casefold())}
+
+
+def _invented_dish(
+    text: str, retrieved_items: list[dict], cafe_menu: list[dict], user_query: str, cafe_text: str
+) -> str | None:
+    """A dish the text offers without the menu backing it, or None. Allowed names are already blanked out."""
+    known_items = [*cafe_menu, *retrieved_items]
+    # After a search only the dishes found count: others may be filtered out for the customer's diet or allergies.
+    offered = retrieved_items or cafe_menu
+    menu_words = _word_set(
+        cafe_text, *(i.get(field) for i in offered for field in ("name", "category", "description"))
+    )
+    # Every word of one of these may appear together: a shortened dish name, a category, the cuisine.
+    groups = [_word_set(cafe_text), *(_word_set(i.get(field)) for i in known_items for field in ("name", "category"))]
+    descriptions = " ".join(i.get("description") or "" for i in known_items).casefold()
+    asked = _word_set(user_query)
+
+    for sentence in re.split(r"(?<=[.!?])\s+|\n+", text):
+        # "Sorry, we don't have sushi" may repeat what the customer asked for.
+        declined = bool(_NEGATION.search(sentence))
+        for match in _TITLE_PHRASE.finditer(sentence):
+            words = _word_set(match.group(0)) - _PLAIN_CAPITALS
+            if len(words) < 2 or any(words <= group for group in groups):
+                continue
+            if match.group(0).casefold() in descriptions:
+                continue
+            if not (declined and words <= asked):
+                return match.group(0)
+        for word in sorted(_word_set(sentence) & FOOD_WORDS):
+            if word not in menu_words and not (declined and word in asked):
+                return word
+    return None
+
+
 def find_reply_problem(
     reply: str,
     mentioned_dishes: list[str],
@@ -110,6 +201,7 @@ def find_reply_problem(
     cafe_menu: list[dict],
     user_query: str,
     cafe_name: str = "",
+    cafe_text: str = "",
 ) -> str | None:
     """Describe why a generated reply cannot be sent, or return None if it passes."""
     unavailable = {i["name"].strip().casefold() for i in cafe_menu if not i.get("is_available", True)}
@@ -132,6 +224,10 @@ def find_reply_problem(
         remaining, found = re.subn(_name_pattern(name), " ", remaining, flags=re.IGNORECASE)
         if found and name not in allowed | asked_unavailable:
             return f"The reply names '{name}', which was not retrieved for this request."
+
+    invented = _invented_dish(remaining, retrieved_items, cafe_menu, user_query, cafe_text)
+    if invented:
+        return f"The reply mentions '{invented}', which is not one of the retrieved dishes."
 
     for pattern in ALLERGY_CLAIM_PATTERNS:
         for claim in re.finditer(pattern, remaining, flags=re.IGNORECASE):

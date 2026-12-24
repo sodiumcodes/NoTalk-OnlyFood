@@ -10,17 +10,18 @@ A chat-first ordering assistant for multiple cafes. A customer picks the cafe th
 - **Five cafes, one app.** A cafe picker opens the chat, and each cafe has its own address (`/wok-and-whisk`). Switching cafe from the header dropdown opens straight on "Welcome to &lt;cafe&gt;!" without asking again.
 - **Per-cafe look.** On desktop each cafe has its own theme colour (buttons, chat bubbles, bot avatar, page tint). Phones keep the house theme.
 - **Today's specials** as dish cards when a cafe opens, then starter buttons that fit that cafe's menu (for example "Suggest a dosa" at Filter & Flame, "Show me your best desserts" at Cocoa & Crumb).
-- **Natural-language search.** "Something spicy and vegetarian under 250" runs semantic search over the menu, filtered by structured data (cafe, availability, diet, declared allergens, price).
+- **Natural-language search.** "Something spicy and vegetarian under 250" runs semantic search over the menu, filtered by structured data (cafe, availability, diet, declared allergens, and a price ceiling when the customer asks for something cheaper). If the embedding provider is down, a plain word search over the same filtered dishes takes over.
 - **Cart** with quantity steppers and per-dish special requests, edited directly without an LLM round trip and protected by optimistic version checks.
 - **Allergy check at checkout.** "Review & Order" shows each dish's listed allergens next to a list of allergens to avoid; dishes that clash are highlighted.
 - **Your allergies, always visible.** The allergies a customer declares (at checkout or in chat) show as "Your allergies: …" above the chat box on phones and in the cart panel on desktop, with an Edit button. They are copied onto the order, shown on the confirmation screen and in My Orders, and passed to the kitchen. For 30 seconds after ordering they can still be changed from the confirmation screen, with a countdown next to the button.
 - **Order updates.** When staff move an order to preparing, ready or completed, the customer gets an in-app notification ("Order #12 is ready! Kindly collect it from the counter.", or that staff will bring it to their table for dine-in), the order screen and My Orders update, and the cancel option disappears once the kitchen has started.
-- **Dine-in or takeaway** order form, idempotent order placement, a short window to cancel an order, and "My Orders" to look back at orders from this device.
+- **Dine-in or takeaway** order form (table 1 to 50, or name and phone). A table is held by the customer who has an open order there, so nobody else can order to it by mistake.
+- **Safe ordering:** idempotent order placement, a short window to cancel an order, and "My Orders" to look back at orders from this device.
 - **Cold-start friendly.** The free Render backend sleeps when idle. The page retries quietly for up to 90 seconds, shows a progress bar and a "waking up" note after 5 seconds, and offers a "Retry connection" button only if the server is still down.
 
 **Staff** (`/staff`)
 - **One cafe per login.** Each staff account belongs to exactly one cafe and only ever sees that cafe's orders and menu; the account is re-checked against the database on every request.
-- **Orders.** Live order cards (refreshed every 15 seconds, new orders highlighted, waiting count in the browser tab) with filters by status, and one-tap moves from placed to preparing, ready and completed. Each card shows the customer's declared allergies and every dish's allergens, and flags dishes that contain a declared allergen.
+- **Orders.** Live order cards (refreshed every 15 seconds, new orders highlighted, waiting count in the browser tab) with filters by status, and one-tap moves from placed to preparing, ready and completed. Each card shows the customer's declared allergies and every dish's allergens, and flags dishes that contain a declared allergen. For takeaway, staff see only the first name and the last 4 digits of the phone number.
 - **Menu.** Search, filter and switch dishes available or unavailable, grouped by category, with their allergens.
 - **Needs Review.** Dishes whose diet label was inferred by the AI, allergens first. "Looks right" confirms the dish as it is; "Edit" corrects allergens, diet, diet reason or category.
 
@@ -41,8 +42,8 @@ A chat-first ordering assistant for multiple cafes. A customer picks the cafe th
 | Frontend | Next.js 14 (App Router, JavaScript) + Tailwind CSS, hosted on Vercel |
 | Backend | FastAPI, hosted on Render |
 | Orchestration | LangGraph (state machine) |
-| LLM | Groq, behind `llm_router` with model fallback (`backend/app/config/llm_models.yaml`) |
-| Embeddings | OpenRouter, 2048 dimensions, indexed as pgvector `halfvec` (HNSW) |
+| LLM | Two Groq models, then one on OpenRouter, behind `llm_router` with API key rotation and model fallback (`backend/app/config/llm_models.yaml`) |
+| Embeddings | OpenRouter, 2048 dimensions, one vector per dish, indexed as pgvector `halfvec` (HNSW) |
 | Database | PostgreSQL + pgvector (Neon in production, Docker locally) |
 | Menu source | One Excel workbook per cafe in `data/` |
 
@@ -70,7 +71,7 @@ cafe-chatbot/
 ## Prerequisites
 
 - Python 3.11+ and Node.js 20+
-- Docker (for local Postgres + pgvector 0.7 or newer, needed for `halfvec`), or a hosted Postgres with pgvector such as Neon
+- Docker (for local Postgres + pgvector 0.8 or newer, needed for `halfvec` and iterative index scans), or a hosted Postgres with pgvector such as Neon
 - A Groq API key and an OpenRouter API key
 
 ## Environment variables
@@ -97,7 +98,7 @@ SPECIALS_COUNT=4
 CAFE_TIMEZONE=Asia/Kolkata
 ```
 
-`backend/.env.example` also lists rate limits, retention and retrieval settings.
+`backend/.env.example` also lists the LLM timeout, table hold time, rate limits, retention and retrieval settings.
 
 Frontend: copy `frontend/.env.example` to `frontend/.env.local`:
 
@@ -144,7 +145,7 @@ Ingestion is idempotent per `(cafe_id, name)` and runs each file in its own tran
 ## Deployment
 
 - **Frontend (Vercel):** set `NEXT_PUBLIC_API_URL` to the Render backend URL.
-- **Backend (Render):** set the backend environment variables, including `DATABASE_URL` for Neon and `CORS_ORIGINS` with the Vercel domain. Render deploys from `main`; after merging backend changes, make sure the latest commit is deployed, or new routes will answer `404 Not Found`.
+- **Backend (Render):** set the backend environment variables, including `DATABASE_URL` for Neon and `CORS_ORIGINS` with the Vercel domain. Render does not deploy on its own after a merge: use **Manual Deploy** to deploy the latest commit of `main`, or new routes will answer `404 Not Found`. Vercel deploys the frontend automatically.
 - **Database (Neon):** run `alembic upgrade head` and the menu scripts against the Neon database. `alembic upgrade head` is needed after every deploy that adds a migration (for example the one that stores declared allergies on orders).
 - The free Render instance sleeps after inactivity; the first request can take about a minute, which the frontend handles as described above.
 
@@ -183,4 +184,6 @@ Run the retention cleanup daily (cron or Windows Task Scheduler) from `backend/`
 python -m scripts.cleanup_retention
 ```
 
-It deletes chat messages and clears order contact details, allergies saved on orders and saved preferences after `RETENTION_DAYS` (30).
+It deletes chat messages, fallback logs, old carts and sessions that never ordered, and clears order contact details and names, allergies saved on orders and saved preferences after `RETENTION_DAYS` (30). Use `--dry-run` to see the counts first.
+
+**Known issue:** the cleanup currently fails once a takeaway order is older than the retention period, because the database requires a phone number on every takeaway order. See [docs/data-model.md](docs/data-model.md#4-notes).

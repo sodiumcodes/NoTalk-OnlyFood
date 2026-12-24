@@ -11,7 +11,13 @@ from app.core.dietary import (
     canonical_allergens,
     normalize_dietary_preference,
 )
-from app.core.guardrails import build_fallback_reply, find_reply_problem, validate_output
+from app.core.guardrails import (
+    FIXED_REFUSAL,
+    OFF_TOPIC_RESPONSE,
+    build_fallback_reply,
+    find_reply_problem,
+    validate_output,
+)
 from app.llm.models import ChatReply, UserInputAnalysis
 from app.llm.nodes.memory import cart_note, price_ceiling, recent_history, suggestions_note
 from app.llm.state import AgentState
@@ -80,6 +86,7 @@ def _checked_reply(reply_llm, messages: list, state: AgentState) -> str | None:
                 cafe_menu,
                 state.get("user_query", ""),
                 cafe_name=state.get("cafe_name") or "",
+                cafe_text=f"{state.get('cafe_cuisine') or ''} {state.get('cafe_tagline') or ''}",
             )
             if problem is None:
                 # Swaps in the standard message if the dish asked about is unavailable.
@@ -125,7 +132,7 @@ def build_user_input_node(llm):
 
         user_query = state.get("user_query", "").strip()
         if not user_query:
-            updates["intent"] = "unclear"
+            updates.update({"intent": "unclear", "manipulation": False})
             return updates
 
         # Interpret the latest message, with earlier ones to resolve what it refers to.
@@ -154,10 +161,19 @@ def build_user_input_node(llm):
             intent = "general_question"
         elif intent in ("greeting", "unclear") and ACKNOWLEDGEMENT.fullmatch(user_query):
             intent = "small_talk"
+        elif intent == "off_topic":
+            # Anything about food, the order or the cafe in the message wins over the small talk around it.
+            if result.cart_actions:
+                intent = "cart_action"
+            elif result.asked_dishes or result.cafe_topics:
+                intent = "menu_question"
+            elif preferences.dietary_preference or preferences.allergens is not None or preferences.allergies_unnamed:
+                intent = "preference_only"
 
         cheaper = result.wants_cheaper
         updates.update({
             "intent": intent,
+            "manipulation": bool(result.manipulation),
             # Still needed for this reply: "okay" right after a special request was noted.
             "noted_request": (state.get("noted_request") or "") if intent == "small_talk" else "",
             "allergies_unnamed": bool(preferences.allergies_unnamed) and chosen.get("allergens") is None,
@@ -189,6 +205,11 @@ def build_user_input_node(llm):
 # --------------------------------------------------
 # Clarification and allergy questions
 # --------------------------------------------------
+
+def refuse(state: AgentState) -> dict[str, Any]:
+    """Fixed reply to an off-topic message or an attempt to change how the bot works."""
+    return {"response": FIXED_REFUSAL if state.get("manipulation") else OFF_TOPIC_RESPONSE}
+
 
 def ask_allergens(state: AgentState) -> dict[str, Any]:
     """Ask which specific allergens the customer has when none were named."""

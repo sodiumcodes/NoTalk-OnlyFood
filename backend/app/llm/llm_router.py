@@ -15,7 +15,8 @@ from pathlib import Path
 from typing import Any, Type, TypeVar
 import httpx
 import yaml
-from pydantic import BaseModel
+from langchain_core.exceptions import OutputParserException
+from pydantic import BaseModel, ValidationError
 from langchain_groq import ChatGroq
 from langchain_openai import ChatOpenAI
 from app.core.config import BASE_DIR, settings, split_api_keys
@@ -209,6 +210,14 @@ def is_retryable_llm_error(exception: Exception) -> bool:
     return any(kw in message for kw in transient_keywords)
 
 
+def is_unusable_answer_error(exception: Exception) -> bool:
+    """Return True when the model answered, but not in the requested structure. Another model may manage it."""
+    if isinstance(exception, (OutputParserException, ValidationError)):
+        return True
+    # Groq checks the structure itself and answers 400 with this code.
+    return "tool_use_failed" in str(exception)
+
+
 def is_api_key_error(exception: Exception) -> bool:
     """Return True when another API key could work: this one is limited, out of credit or rejected."""
     status_code = getattr(exception, "status_code", None)
@@ -370,7 +379,7 @@ class LLMRouter:
                 if self.structured_schema is not None:
 
                     if result is None:
-                        raise ValueError(
+                        raise OutputParserException(
                             f"{provider} returned an empty response."
                         )
 
@@ -401,14 +410,15 @@ class LLMRouter:
                     f"Error: {exc}"
                 )
 
-                # Stop immediately if the error is not retryable (e.g. auth or validation error).
-                if not is_retryable:
+                # A badly formed answer is worth one try on the next model, if there is one.
+                has_next_model = index + 1 < len(self.model_configs)
+                use_next_model = is_retryable or (has_next_model and is_unusable_answer_error(exc))
+
+                # Stop immediately if another model would not help (e.g. auth or invalid request).
+                if not use_next_model:
                     raise
 
-                logger.info(
-                    "Rate/token limit reached. "
-                    "Switching to the next configured LLM model."
-                )
+                logger.info("Switching to the next configured LLM model.")
 
                 next_model = (
                     self.model_configs[index + 1]["model"]

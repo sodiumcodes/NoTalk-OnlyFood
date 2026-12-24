@@ -115,6 +115,8 @@ def test_session_endpoint_rate_limit_exceeded(monkeypatch):
     from app.database.models.session import ChatSession
 
     session_limiter.requests.clear()
+    # Not the configured limit, which backend/.env can change.
+    monkeypatch.setattr(session_limiter, "limit", 5)
     mock_db = MagicMock()
     app.dependency_overrides[get_db] = lambda: mock_db
     fake_session = ChatSession(id=uuid4(), cafe_id="CAFE001")

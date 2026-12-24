@@ -4,6 +4,7 @@ from sqlalchemy import select
 
 from app.core import security
 from app.core.config import settings
+from app.database.models import StaffUser
 from app.database.models.menu import MenuEmbedding, MenuItem
 from app.services import embedding_sync
 
@@ -21,6 +22,9 @@ class _FakeEmbeddingService:
 def test_staff_updates_create_and_replace_the_embedding(client, db_session, monkeypatch):
     monkeypatch.setattr(security.settings, "JWT_SECRET_KEY", "test-secret-key-at-least-32-chars")
     monkeypatch.setattr(embedding_sync, "EmbeddingService", _FakeEmbeddingService)
+    # Every staff request looks the account up in the database.
+    db_session.add(StaffUser(cafe_id="CAFE001", username="staff", password_hash="unused"))
+    db_session.commit()
     auth = {"Authorization": f"Bearer {security.create_staff_token('staff', 'CAFE001')}"}
 
     def stored_text():

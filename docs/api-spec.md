@@ -2,7 +2,7 @@
 
 FastAPI auto-generates interactive docs at `/docs`; this file records the contract. Base path: `/api/v1`. JSON everywhere.
 
-**Auth:** customer endpoints use an anonymous `session_id` scoped to one cafe. A placed order is read or cancelled with its own `X-Order-Token`. Staff endpoints require a cafe-scoped JWT, `Authorization: Bearer <token>`, from `POST /api/v1/staff/login`.
+**Auth:** customer endpoints use an anonymous `session_id` scoped to one cafe. A placed order is read, cancelled or has its allergies edited with its own `X-Order-Token`. Staff endpoints require a cafe-scoped JWT, `Authorization: Bearer <token>`, from `POST /api/v1/staff/login`.
 
 ## Customer endpoints
 
@@ -74,7 +74,7 @@ Response `200`:
 ```
 `suggestions` holds the retrieved dishes for a recommendation or "something cheaper"; for other answers only the dishes the reply names. `preferences` is what the backend saved, including answers typed in chat; the UI shows it as the active filters. `options` is `null` unless the bot is asking the diet question (`key: "dietary"`, `single_select`) or the allergy question (`key: "allergens"`, `multi_select`). `cart` is the current cart after any change made by chat.
 
-A blocked message is answered, not rejected: injection attempts, profanity and off-topic questions return `200` with a fixed polite reply and nothing is stored. Errors: `422` empty or over-long message (or an unknown `dietary` value), `404` unknown session, `409` session completed or closed, `410` session expired, `429` rate limited, `503` all models unavailable or the turn failed.
+A blocked message is answered, not rejected: injection attempts, profanity and off-topic questions return `200` with a fixed polite reply. Injection and profanity caught by code are not stored; off-topic messages and reworded injections, recognised by the input model, are. Errors: `422` empty or over-long message (or an unknown `dietary` value), `404` unknown session, `409` session completed or closed, `410` session expired, `429` rate limited, `503` all models unavailable or the turn failed.
 
 ### `GET /api/v1/cart/{session_id}`
 Current cart, including its concurrency version.
@@ -125,6 +125,9 @@ Request:
 `quantity` is the desired quantity, not a delta. Set it to `0` to remove the item. `special_request` may be omitted to leave it unchanged; send an empty string to clear it. The backend validates the item and quantity limit and updates the cart only if `expected_version` matches the current version. Each successful mutation increments the version.
 
 Response `200`: same cart shape as `GET /api/v1/cart/{session_id}`, with the new version. Errors: `404` unknown session/item, `409` stale cart version (`detail` is the current cart so the client can refresh and reconcile), `400` invalid quantity or item, `422` malformed request.
+
+### `DELETE /api/v1/cart/{session_id}/items/{item_id}?expected_version=4`
+Remove a line, including an unavailable one. Same as `PATCH` with `quantity: 0`: same response and errors.
 
 All cart routes are rate-limited per session and per IP, and validate the session like `/chat`.
 
@@ -180,7 +183,7 @@ Response `200`: the order shape above. Errors: `401` missing token, `403` wrong 
 ### `PUT /api/v1/orders/{order_id}/allergies`
 Replace the allergies on an order that is still `placed`, within `ORDER_ALLERGY_EDIT_WINDOW_SECONDS` (30, plus 2 seconds for network delay) of placement. Requires `X-Order-Token`. Staff see the change on their next refresh.
 Request: `{ "allergens": ["milk", "egg"] }` (the complete list; empty means none).
-Response `200`: the order with the new `declared_allergens`. Errors: `409` already being prepared, cancelled, or the window has passed, `401`/`403`/`404` as above, `422` invalid list, `429` rate limited.
+Response `200`: the order with the new `declared_allergens`. The visit's saved allergies are updated to match. Errors: `409` already being prepared, cancelled, or the window has passed, `401`/`403`/`404` as above, `422` invalid list, `429` rate limited.
 
 ### `POST /api/v1/orders/{order_id}/cancel`
 Cancel an order that is still `placed`, within `ORDER_CANCEL_WINDOW_SECONDS` (120) of placement. Requires `X-Order-Token`. Idempotent for an already cancelled order.
@@ -194,18 +197,18 @@ Staff accounts are created with `scripts/seed_staff.py`. Every staff route only 
 `{ "username": "...", "password": "..." }` → `{ "access_token": "...", "token_type": "bearer", "cafe_id": "CAFE001", "username": "..." }`. `401` on bad credentials. Rate-limited. `503` ("Staff login is disabled …") until `JWT_SECRET_KEY` is set on the server.
 
 ### `GET /api/v1/staff/orders?status=placed&limit=50&offset=0`
-List orders (newest first), with items, special requests, order type, table or contact.
+List orders (newest first, `limit` 1 to 100), with items, special requests, order type, table or contact.
 
 ### `GET /api/v1/staff/orders/{order_id}`
 One order.
 
-Staff order responses (list, detail and status change) carry `declared_allergens`, the allergies the customer declared during the visit (copied onto the order when it was placed; `[]` when none), and each item's `allergens` from the menu (`null` when the menu lists none). They never include the customer's `access_token`. For takeaway orders staff get only the first name in `customer_name` and the phone's last 4 digits in `contact` (`"•••• 4821"`); the full name and phone stay in the database and in the customer's own order view.
+Staff order responses (list, detail and status change) carry `declared_allergens`, the allergies the customer declared during the visit (copied onto the order when it was placed; `[]` when none), and each item's `allergens` from the menu (`null` when the menu lists none). They never include the customer's `access_token` or the cancel and allergy-edit deadlines. For takeaway orders staff get only the first name in `customer_name` and the phone's last 4 digits in `contact` (`"•••• 4821"`); the full name and phone stay in the database and in the customer's own order view.
 
 ### `PATCH /api/v1/staff/orders/{order_id}`
 `{ "status": "preparing" }`. Allowed moves: `placed → preparing | completed`, `preparing → ready | completed`, `ready → completed`. Any other move returns `409`.
 
 ### `GET /api/v1/staff/menu?limit=100&offset=0`
-Menu items with their staff-facing fields.
+Menu items with their staff-facing fields (`limit` 1 to 200).
 
 ### `PATCH /api/v1/staff/menu/{item_id}/availability`
 `{ "is_available": false }`. Availability is not part of the embedded text; a background task only creates an embedding if the dish's is missing or out of date.
@@ -229,11 +232,11 @@ FastAPI's standard shape: `{ "detail": "message" }`, where `detail` is a string,
 
 ## Cross-cutting rules
 
-- Rate limits (in memory, single worker): chat 10/min per session and 120/min per IP; session creation 30/min; cart 30/min per session and 180/min per IP; orders 20/min; staff login 5/min. All are configurable.
+- Rate limits (in memory, single worker): chat 10/min per session and 120/min per IP; session creation 30/min per IP; cart 30/min per session and 180/min per IP; orders 20/min per IP, shared by placing, reading, allergy edits and cancelling; staff login 5/min per IP. All are configurable. A `429` carries a `Retry-After` header.
 - Message length limit (`MAX_MESSAGE_LENGTH`).
 - CORS limited to `CORS_ORIGINS`.
 - `session_id` is an opaque identifier, not proof of identity. It is a random UUID; every customer read/write validates the session and is scoped to it.
-- Retention: `scripts/cleanup_retention.py` deletes chat messages and clears order contact details and saved preferences after `RETENTION_DAYS` (30). See `data-model.md`.
+- Retention: `scripts/cleanup_retention.py` deletes chat messages and clears order contact details, names, order allergies and saved preferences after `RETENTION_DAYS` (30). See `data-model.md`, including a known issue with old takeaway orders.
 
 ## Planned
 
